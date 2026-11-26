@@ -1,0 +1,70 @@
+@import "tailwindcss";
+@plugin "../node_modules/daisyui/index.js";
+
+/* ===== Netflix-style theme (additive) ===== */
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap");
+
+:root {
+  --nf-red: #e50914;
+  --nf-red-dark: #b20710;
+  --nf-black: #141414;
+}
+
+html, body {
+  background: linear-gradient(to bottom, rgba(0,0,0,.85), var(--nf-black) 320px), var(--nf-black);
+  color: #fff;
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+  min-height: 100vh;
+}
+
+.nf-logo {
+  font-family: "Bebas Neue", Impact, sans-serif;
+  color: var(--nf-red);
+  letter-spacing: .08em;
+  text-shadow: 0 4px 20px rgba(229, 9, 20, .5);
+}
+
+.nf-navbar {
+  background: linear-gradient(to bottom, rgba(0,0,0,.9), transparent);
+}
+
+.nf-card {
+  transition: transform .3s ease, box-shadow .3s ease;
+  background: #181818;
+}
+.nf-card:hover {
+  transform: scale(1.06);
+  z-index: 10;
+  box-shadow: 0 14px 40px rgba(0,0,0,.8);
+}
+
+.nf-btn-red {
+  background: var(--nf-red);
+  border-color: var(--nf-red);
+  color: #fff;
+}
+.nf-btn-red:hover { background: var(--nf-red-dark); border-color: var(--nf-red-dark); }
+
+.nf-btn-ghost {
+  background: rgba(109,109,110,.7);
+  border-color: transparent;
+  color: #fff;
+}
+.nf-btn-ghost:hover { background: rgba(109,109,110,.4); }
+
+.nf-input {
+  background: rgba(0,0,0,.75);
+  border: 1px solid #555;
+  color: #fff;
+}
+.nf-input:focus { outline: 2px solid var(--nf-red); border-color: var(--nf-red); }
+
+.tabs-border .tab { color: #b3b3b3; }
+.tabs-border .tab:hover { color: #fff; }
+.tabs-border .tab-active { color: #fff !important; --tab-border-color: var(--nf-red); border-color: var(--nf-red); }
+
+.modal-box { background: #181818 !important; color: #fff; border: 1px solid #333; }
+.loading-spinner { color: var(--nf-red); }
+
+.nf-row { scrollbar-width: none; }
+.nf-row::-webkit-scrollbar { display: none; }
