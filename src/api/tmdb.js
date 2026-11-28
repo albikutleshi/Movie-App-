@@ -25,7 +25,13 @@ export const GENRES = [
 export const img = (path, size = "w500") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 
-const withPoster = (list = []) => list.filter((m) => m.poster_path);
+// Titles an admin has hidden (loaded once after sign-in).
+let hiddenIds = new Set();
+export const setHiddenIds = (ids) => {
+  hiddenIds = new Set(ids);
+};
+
+const withPoster = (list = []) => list.filter((m) => m.poster_path && !hiddenIds.has(m.id));
 const results = (d) => withPoster(d.results);
 
 export const SORTS = {

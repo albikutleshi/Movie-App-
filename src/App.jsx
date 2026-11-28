@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import Home from "./pages/Home";
 import MovieDetails from "./pages/MovieDetails";
 import MyList from "./pages/MyList";
@@ -9,17 +11,32 @@ import Category from "./pages/Category";
 import SearchResults from "./pages/SearchResults";
 import ComingSoon from "./pages/ComingSoon";
 import Profiles from "./pages/Profiles";
+import Admin from "./pages/Admin";
 import Navbar from "./components/Navbar";
-import { getSession, logout } from "./auth/demoAuth";
+import Spinner from "./components/Spinner";
+import { logout, subscribe } from "./auth/authService";
 import { navigate, useRoute } from "./lib/router";
 import { AppStateProvider } from "./state/AppState";
 import { useAppState } from "./state/useAppState";
 
-// Signed-in experience: profile gate + routes.
+const Centered = ({ children }) => (
+  <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4 text-center">{children}</div>
+);
+
+// Signed-in experience: suspension check, profile gate, protected routes.
 function Shell({ user, onLogout }) {
   const route = useRoute();
-  const { chosen } = useAppState();
+  const { chosen, account, isAdmin } = useAppState();
   const [name, id] = [route.parts[0] ?? "home", route.parts[1]];
+
+  if (account.is_suspended)
+    return (
+      <Centered>
+        <h1 className="text-3xl font-bold">Account suspended</h1>
+        <p className="text-gray-400 max-w-md">Your account has been suspended by an administrator.</p>
+        <button className="btn nf-btn-red" onClick={onLogout}>Sign out</button>
+      </Centered>
+    );
 
   if (!chosen || name === "profiles") return <Profiles />;
 
@@ -40,6 +57,18 @@ function Shell({ user, onLogout }) {
     case "coming-soon":
       page = <ComingSoon />;
       break;
+    case "admin":
+      // UI guard only; the database independently rejects non-admins.
+      page = isAdmin ? (
+        <Admin userId={user.id} />
+      ) : (
+        <Centered>
+          <h1 className="text-3xl font-bold">403 – Not authorized</h1>
+          <p className="text-gray-400">You need administrator access to view this page.</p>
+          <button className="btn nf-btn-red" onClick={() => navigate("/")}>Back to Home</button>
+        </Centered>
+      );
+      break;
     default:
       page = <Home />;
   }
@@ -53,9 +82,21 @@ function Shell({ user, onLogout }) {
 }
 
 function App() {
-  const [user, setUser] = useState(getSession);
-  const [page, setPage] = useState("landing"); // landing | login | register
+  const [auth, setAuth] = useState({ loading: true, user: null, recovery: false });
+  const [page, setPage] = useState("landing"); // landing | login | register | forgot
   const [prefill, setPrefill] = useState("");
+
+  useEffect(
+    () =>
+      subscribe(({ user, event }) =>
+        setAuth((a) => ({
+          loading: false,
+          user,
+          recovery: event === "PASSWORD_RECOVERY" ? true : user ? a.recovery : false,
+        })),
+      ),
+    [],
+  );
 
   const go = (p, email = "") => {
     setPrefill(typeof email === "string" ? email : "");
@@ -63,25 +104,36 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
     sessionStorage.removeItem("movieflix_profile_chosen");
-    setUser(null);
+    await logout();
     navigate("/");
     go("landing");
   };
 
-  if (user)
+  if (auth.loading)
     return (
-      <AppStateProvider user={user}>
-        <Shell user={user} onLogout={handleLogout} />
+      <Centered>
+        <Spinner />
+      </Centered>
+    );
+
+  if (auth.user && auth.recovery)
+    return <ResetPassword onDone={() => setAuth((a) => ({ ...a, recovery: false }))} />;
+
+  if (auth.user)
+    return (
+      <AppStateProvider user={auth.user}>
+        <Shell user={auth.user} onLogout={handleLogout} />
       </AppStateProvider>
     );
 
   if (page === "login")
-    return <Login initialEmail={prefill} onSuccess={setUser} onHome={() => go("landing")} onRegister={() => go("register")} />;
+    return <Login initialEmail={prefill} onHome={() => go("landing")} onRegister={() => go("register")} onForgot={() => go("forgot")} />;
   if (page === "register")
-    return <Register initialEmail={prefill} onSuccess={setUser} onHome={() => go("landing")} onSignIn={() => go("login")} />;
+    return <Register initialEmail={prefill} onHome={() => go("landing")} onSignIn={() => go("login")} />;
+  if (page === "forgot")
+    return <ForgotPassword onHome={() => go("landing")} onSignIn={() => go("login")} />;
 
   return <Landing onHome={() => go("landing")} onSignIn={(e) => go("login", e)} onRegister={(e) => go("register", e)} />;
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { authMode } from "../auth/authService";
 
 export const Field = ({ label, error, children }) => (
   <div className="mb-4 text-left">
@@ -43,6 +44,8 @@ export const AuthCard = ({ title, children }) => (
 
 export const DemoNote = () => (
   <p className="text-xs text-gray-400 mt-6 text-left">
-    Demo authentication: accounts are stored only in this browser and are not secure. No payment needed, ever.
+    {authMode === "demo"
+      ? "Demo mode: accounts are stored only in this browser and are not secure. No payment needed, ever."
+      : "Your account is protected by Supabase Auth. No payment needed, ever."}
   </p>
 );

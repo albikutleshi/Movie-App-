@@ -1,34 +1,61 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppStateContext } from "./context";
 import Toast from "../components/Toast";
-
-const read = (key, fallback) => {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
-  } catch {
-    return fallback;
-  }
-};
+import Spinner from "../components/Spinner";
+import { setHiddenIds } from "../api/tmdb";
+import { createBackend } from "../services/backend";
 
 const MAX_PROFILES = 5;
 
-// App-wide client state: My List, profiles, reminders, toasts.
-// Everything is local (localStorage) until a backend is added; swap the
-// storage calls here for API calls and the rest of the app stays unchanged.
+// App-wide state for the signed-in user: My List, profiles, reminders, history, account.
+// All persistence goes through `backend` (Supabase when configured, localStorage in demo mode).
+// Updates are optimistic: the UI changes instantly and rolls back with a message if saving fails.
 export function AppStateProvider({ user, children }) {
-  const [favorites, setFavorites] = useState(() => read("favorites", []));
-  const [reminders, setReminders] = useState(() => read("movieflix_reminders", []));
-  const [profiles, setProfiles] = useState(() => {
-    const saved = read("movieflix_profiles", []);
-    return saved.length ? saved : [{ id: "p1", name: user?.name?.split(" ")[0] || "Me", avatar: 0 }];
-  });
-  const [activeId, setActiveId] = useState(() => localStorage.getItem("movieflix_active_profile"));
+  const backend = useMemo(() => createBackend(user), [user]);
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  const [favorites, setFavorites] = useState([]);
+  const [reminders, setReminders] = useState([]);
+  const [profiles, setProfiles] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [account, setAccount] = useState({ role: "user", is_suspended: false });
+  const [catalog, setCatalog] = useState({ hidden: [], featured: [] });
   const [chosen, setChosen] = useState(() => sessionStorage.getItem("movieflix_profile_chosen") === "1");
   const [toast, setToast] = useState(null);
+  const pending = useRef({});
+  const timers = useRef({});
 
-  useEffect(() => localStorage.setItem("favorites", JSON.stringify(favorites)), [favorites]);
-  useEffect(() => localStorage.setItem("movieflix_reminders", JSON.stringify(reminders)), [reminders]);
-  useEffect(() => localStorage.setItem("movieflix_profiles", JSON.stringify(profiles)), [profiles]);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const d = await backend.load();
+        if (cancelled) return;
+        setHiddenIds(d.catalog.hidden);
+        setFavorites(d.favorites);
+        setReminders(d.reminders);
+        setProfiles(d.profiles);
+        setActiveId(d.activeProfileId);
+        setHistory(d.history);
+        setAccount(d.account);
+        setCatalog(d.catalog);
+        setStatus("ready");
+      } catch (e) {
+        if (!cancelled) {
+          setLoadError(e.message);
+          setStatus("error");
+        }
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [backend, attempt]);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3200);
@@ -37,37 +64,62 @@ export function AppStateProvider({ user, children }) {
 
   const showToast = useCallback((message) => setToast({ message, id: Date.now() }), []);
 
+  // Save in the background; on failure undo the optimistic change.
+  const persist = useCallback(
+    async (save, rollback) => {
+      try {
+        await save();
+      } catch (e) {
+        console.error(e);
+        rollback?.();
+        showToast("Couldn't save that change. Please try again.");
+      }
+    },
+    [showToast],
+  );
+
   const value = useMemo(() => {
     const activeProfile = profiles.find((p) => p.id === activeId) ?? profiles[0];
     return {
+      account,
+      isAdmin: account.role === "admin" && !account.is_suspended,
+      catalog,
+
       favorites,
       isFavorite: (id) => favorites.some((f) => f.id === id),
-      toggleFavorite: (movie) =>
-        setFavorites((list) =>
-          list.some((f) => f.id === movie.id)
-            ? list.filter((f) => f.id !== movie.id)
-            : [
-                ...list,
-                {
-                  id: movie.id,
-                  title: movie.title,
-                  poster_path: movie.poster_path,
-                  backdrop_path: movie.backdrop_path,
-                  release_date: movie.release_date,
-                  overview: movie.overview,
-                  vote_average: movie.vote_average,
-                },
-              ],
-        ),
+      toggleFavorite: (movie) => {
+        const existing = favorites.find((f) => f.id === movie.id);
+        if (existing) {
+          setFavorites((l) => l.filter((f) => f.id !== movie.id));
+          persist(() => backend.removeFavorite(movie.id), () => setFavorites((l) => [...l, existing]));
+        } else {
+          const fav = {
+            id: movie.id,
+            title: movie.title,
+            poster_path: movie.poster_path,
+            backdrop_path: movie.backdrop_path,
+            release_date: movie.release_date,
+            overview: movie.overview,
+            vote_average: movie.vote_average,
+          };
+          setFavorites((l) => [...l, fav]);
+          persist(() => backend.addFavorite(fav), () => setFavorites((l) => l.filter((f) => f.id !== fav.id)));
+        }
+      },
 
       reminders,
       hasReminder: (id) => reminders.some((r) => r.id === id),
-      toggleReminder: (movie) =>
-        setReminders((list) =>
-          list.some((r) => r.id === movie.id)
-            ? list.filter((r) => r.id !== movie.id)
-            : [...list, { id: movie.id, title: movie.title, poster_path: movie.poster_path, release_date: movie.release_date }],
-        ),
+      toggleReminder: (movie) => {
+        const existing = reminders.find((r) => r.id === movie.id);
+        if (existing) {
+          setReminders((l) => l.filter((r) => r.id !== movie.id));
+          persist(() => backend.removeReminder(movie.id), () => setReminders((l) => [...l, existing]));
+        } else {
+          const r = { id: movie.id, title: movie.title, poster_path: movie.poster_path, release_date: movie.release_date };
+          setReminders((l) => [...l, r]);
+          persist(() => backend.addReminder(r), () => setReminders((l) => l.filter((x) => x.id !== r.id)));
+        }
+      },
 
       profiles,
       activeProfile,
@@ -75,26 +127,74 @@ export function AppStateProvider({ user, children }) {
       canAddProfile: profiles.length < MAX_PROFILES,
       selectProfile: (id) => {
         setActiveId(id);
-        localStorage.setItem("movieflix_active_profile", id);
         sessionStorage.setItem("movieflix_profile_chosen", "1");
         setChosen(true);
+        persist(() => backend.setActiveProfile(id));
       },
       switchProfile: () => {
         sessionStorage.removeItem("movieflix_profile_chosen");
         setChosen(false);
       },
-      addProfile: () =>
-        setProfiles((list) =>
-          list.length >= MAX_PROFILES
-            ? list
-            : [...list, { id: `p${Date.now()}`, name: `Profile ${list.length + 1}`, avatar: list.length % 6 }],
-        ),
-      updateProfile: (id, patch) => setProfiles((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p))),
-      removeProfile: (id) => setProfiles((list) => (list.length > 1 ? list.filter((p) => p.id !== id) : list)),
+      addProfile: () => {
+        if (profiles.length >= MAX_PROFILES) return;
+        const p = { id: crypto.randomUUID(), name: `Profile ${profiles.length + 1}`, avatar: profiles.length % 6 };
+        setProfiles((l) => [...l, p]);
+        persist(() => backend.addProfile(p), () => setProfiles((l) => l.filter((x) => x.id !== p.id)));
+      },
+      // Edits apply instantly; saving is debounced so typing a name doesn't write on every key.
+      updateProfile: (id, patch) => {
+        setProfiles((l) => l.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+        pending.current[id] = { ...pending.current[id], ...patch };
+        clearTimeout(timers.current[id]);
+        timers.current[id] = setTimeout(() => {
+          const send = { ...pending.current[id] };
+          delete pending.current[id];
+          if (send.name !== undefined && !send.name.trim()) return; // never save an empty name
+          persist(() => backend.updateProfile(id, send));
+        }, 500);
+      },
+      removeProfile: (id) => {
+        if (profiles.length <= 1) return;
+        const removed = profiles.find((p) => p.id === id);
+        const rest = profiles.filter((p) => p.id !== id);
+        setProfiles(rest);
+        if (activeId === id) {
+          setActiveId(rest[0].id);
+          persist(() => backend.setActiveProfile(rest[0].id));
+        }
+        persist(() => backend.removeProfile(id), () => setProfiles((l) => [...l, removed]));
+      },
+
+      // Continue Watching for the active profile (empty until the player records progress).
+      history: history.filter((h) => !h.profile_id || h.profile_id === activeProfile?.id),
+      recordProgress: (movie, progress) => activeProfile && backend.recordProgress(activeProfile.id, movie, progress),
 
       showToast,
     };
-  }, [favorites, reminders, profiles, activeId, chosen, showToast]);
+  }, [favorites, reminders, profiles, activeId, chosen, history, account, catalog, backend, persist, showToast]);
+
+  if (status === "loading")
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  if (status === "error")
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <p className="text-xl">We couldn&apos;t load your data.</p>
+        <p className="text-gray-400 max-w-md">{loadError}</p>
+        <button
+          className="btn nf-btn-red"
+          onClick={() => {
+            setStatus("loading");
+            setAttempt((a) => a + 1);
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
 
   return (
     <AppStateContext.Provider value={value}>

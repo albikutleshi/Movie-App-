@@ -6,7 +6,7 @@ import Hero from "../components/Hero";
 import MovieRow from "../components/MovieRow";
 
 const Home = () => {
-  const { favorites } = useAppState();
+  const { favorites, history, catalog } = useAppState();
   const trending = useAsync(api.trending, "trending");
   const popular = useAsync(() => api.popular(1), "popular");
   const topRated = useAsync(api.topRated, "top");
@@ -26,8 +26,11 @@ const Home = () => {
     return { items, seeded: true, from: favorites[favorites.length - 1].title };
   }, seeds.join(","));
 
-  const heroMovie = trending.data?.[0];
-  const cw = buildContinueWatching(trending.data ?? []);
+  // An admin can feature a specific title on the banner (Admin > Movies).
+  const featuredId = catalog.featured[0];
+  const featured = useAsync(() => (featuredId ? api.details(featuredId) : Promise.resolve(null)), String(featuredId));
+  const heroMovie = featuredId ? featured.data : trending.data?.[0];
+  const cw = buildContinueWatching(trending.data ?? [], history);
 
   return (
     <>

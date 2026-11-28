@@ -2,15 +2,14 @@ import { useState } from "react";
 import LandingNav from "../components/LandingNav";
 import PosterWall from "../components/PosterWall";
 import { AuthCard, DemoNote, Field, PasswordInput } from "../components/AuthForm";
-import { login } from "../auth/demoAuth";
+import { login } from "../auth/authService";
 
-const Login = ({ initialEmail = "", onSuccess, onHome, onRegister }) => {
+const Login = ({ initialEmail = "", onHome, onRegister, onForgot }) => {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [info, setInfo] = useState("");
 
   const submit = async (e) => {
     e.preventDefault();
@@ -18,11 +17,10 @@ const Login = ({ initialEmail = "", onSuccess, onHome, onRegister }) => {
     if (!/^\S+@\S+\.\S+$/.test(email)) errs.email = "Please enter a valid email address.";
     if (password.length < 6) errs.password = "Your password must contain at least 6 characters.";
     setErrors(errs);
-    setInfo("");
     if (Object.keys(errs).length) return;
     setLoading(true);
     try {
-      onSuccess(await login({ email, password, remember }));
+      await login({ email, password, remember });
     } catch (err) {
       setErrors({ form: err.message });
     } finally {
@@ -41,7 +39,6 @@ const Login = ({ initialEmail = "", onSuccess, onHome, onRegister }) => {
               <button type="button" className="underline" onClick={onRegister}>Create an account.</button>
             </div>
           )}
-          {info && <div className="mb-4 rounded bg-white/10 text-sm p-3 text-left">{info}</div>}
           <Field label="Email address" error={errors.email}>
             <input
               type="email"
@@ -67,7 +64,7 @@ const Login = ({ initialEmail = "", onSuccess, onHome, onRegister }) => {
             <button
               type="button"
               className="hover:underline"
-              onClick={() => setInfo("Password reset isn't available in this demo. Create a new account with a different email, or clear this site's data in your browser.")}
+              onClick={onForgot}
             >
               Forgot password?
             </button>

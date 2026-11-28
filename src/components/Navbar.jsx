@@ -6,7 +6,7 @@ import NotificationBell from "./NotificationBell";
 import ProfileAvatar from "./ProfileAvatar";
 
 const Navbar = ({ route, user, onLogout }) => {
-  const { favorites, activeProfile, switchProfile } = useAppState();
+  const { favorites, activeProfile, switchProfile, isAdmin } = useAppState();
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false); // mobile menu
   const [catOpen, setCatOpen] = useState(false);
@@ -86,6 +86,7 @@ const Navbar = ({ route, user, onLogout }) => {
       </div>
       {link("/coming-soon", "Coming Soon", page === "coming-soon")}
       {link("/list", `My List (${favorites.length})`, page === "list")}
+      {isAdmin && link("/admin", "Admin", page === "admin")}
     </>
   );
 

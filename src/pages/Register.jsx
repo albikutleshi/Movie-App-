@@ -2,12 +2,13 @@ import { useState } from "react";
 import LandingNav from "../components/LandingNav";
 import PosterWall from "../components/PosterWall";
 import { AuthCard, DemoNote, Field, PasswordInput } from "../components/AuthForm";
-import { register } from "../auth/demoAuth";
+import { register } from "../auth/authService";
 
-const Register = ({ initialEmail = "", onSuccess, onHome, onSignIn }) => {
+const Register = ({ initialEmail = "", onHome, onSignIn }) => {
   const [form, setForm] = useState({ name: "", email: initialEmail, password: "", confirm: "" });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = async (e) => {
@@ -15,13 +16,14 @@ const Register = ({ initialEmail = "", onSuccess, onHome, onSignIn }) => {
     const errs = {};
     if (form.name.trim().length < 2) errs.name = "Please enter your full name.";
     if (!/^\S+@\S+\.\S+$/.test(form.email)) errs.email = "Please enter a valid email address.";
-    if (form.password.length < 6) errs.password = "Use at least 6 characters.";
+    if (form.password.length < 8) errs.password = "Use at least 8 characters.";
     if (form.confirm !== form.password) errs.confirm = "Passwords do not match.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setLoading(true);
     try {
-      onSuccess(await register(form));
+      const res = await register(form);
+      if (res.needsConfirmation) setSent(true);
     } catch (err) {
       setErrors({ email: err.message });
     } finally {
@@ -34,7 +36,15 @@ const Register = ({ initialEmail = "", onSuccess, onHome, onSignIn }) => {
   return (
     <PosterWall>
       <LandingNav onHome={onHome} onSignIn={onSignIn} onRegister={() => {}} showSignIn={false} />
-      <AuthCard title="Create your free account">
+      <AuthCard title={sent ? "Check your email" : "Create your free account"}>
+        {sent ? (
+          <div className="text-left">
+            <p className="text-gray-200 mb-4">
+              We sent a confirmation link to <strong>{form.email}</strong>. Open it to activate your account, then sign in.
+            </p>
+            <button onClick={onSignIn} className="btn nf-btn-red w-full">Go to Sign In</button>
+          </div>
+        ) : (<>
         <form onSubmit={submit} noValidate>
           <Field label="Full name" error={errors.name}>
             <input value={form.name} onChange={set("name")} autoComplete="name" placeholder="Jane Doe" className={cls("name")} />
@@ -57,6 +67,7 @@ const Register = ({ initialEmail = "", onSuccess, onHome, onSignIn }) => {
           <button onClick={onSignIn} className="text-white hover:underline">Sign in.</button>
         </p>
         <DemoNote />
+        </>)}
       </AuthCard>
     </PosterWall>
   );
