@@ -1,16 +1,28 @@
-# React + Vite
+# MOVIEFLIX
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A Netflix-inspired streaming platform **frontend** built with React, Vite, Tailwind CSS and daisyUI. Movie data comes from [TMDB](https://www.themoviedb.org/).
 
-Currently, two official plugins are available:
+> Streaming is not implemented yet. The Play button shows a "Coming Soon" message. Sign-in is **demo authentication** stored in the browser (not secure).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
+- Cinematic landing page, demo sign in / free sign up
+- Profiles with avatars and editable names (local demo data)
+- Home carousels: Continue Watching (demo data, labelled), Trending, Popular, Top Rated, Recently Added, Recommended, Coming Soon
+- Movie details: cast, rating, runtime, genres, similar movies
+- My List (localStorage), 9 categories with sorting and pagination
+- Smart search by title, actor and genre with suggestions
+- Coming Soon page with release countdowns and reminders
 
-## React Compiler
+## Setup
+```bash
+npm install
+echo "VITE_TMDB_API_KEY=your_tmdb_key" > .env   # free key from themoviedb.org
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Structure
+- `src/api/tmdb.js` – all data access (swap for your backend later)
+- `src/auth/demoAuth.js` – demo auth (replace with a real provider)
+- `src/services/watchHistory.js` – viewing history (to be written by the future player)
+- `src/state/` – My List, profiles, reminders, toasts
+- `src/pages/`, `src/components/`, `src/lib/router.js` (hash router)

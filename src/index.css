@@ -79,3 +79,19 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .pw-fade, .pw-rise, .pw-tilt { animation: none; }
 }
+
+/* ===== Phase 2 ===== */
+@keyframes nf-shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+.nf-shimmer {
+  background: linear-gradient(90deg, #1b1b1b 25%, #2a2a2a 50%, #1b1b1b 75%);
+  background-size: 800px 100%;
+  animation: nf-shimmer 1.4s linear infinite;
+}
+.nf-arrow {
+  position: absolute; top: 0; bottom: 0; z-index: 20; width: 3rem;
+  align-items: center; justify-content: center; font-size: 2.5rem; color: #fff;
+  background: rgba(0,0,0,.55); opacity: 0; transition: opacity .2s;
+}
+.group\/row:hover .nf-arrow { opacity: 1; }
+.nf-arrow:hover { background: rgba(0,0,0,.8); }
+@media (prefers-reduced-motion: reduce) { .nf-shimmer { animation: none; } }
