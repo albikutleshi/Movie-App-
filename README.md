@@ -9,6 +9,7 @@ A Netflix-inspired streaming platform **frontend with a real Supabase backend**:
 - Per-user, cross-device data: **My List, profiles, reminders, watch history / Continue Watching, preferences** (PostgreSQL + Row Level Security)
 - Protected admin dashboard: user stats, recent registrations, user management (roles, suspend), movie management (feature / hide titles)
 - TMDB-powered home carousels, movie details, categories, smart search (title / actor / genre), Coming Soon with reminders
+- **Guest mode:** "Continue as Guest" on the sign-in page lets anyone browse, search and keep a temporary My List without an account. Guest data lives only in that browser's localStorage (not synced, erased if browser data is cleared). Guests never contact Supabase, so RLS is never bypassed and no fake accounts are created. Admin-hidden/featured titles don't apply to guests (they need a signed-in session to read them).
 - **Demo mode:** if no Supabase credentials are configured, everything still runs using browser storage (clearly labelled, *not secure*, admin disabled)
 
 ## What you need

@@ -19,12 +19,16 @@ import { navigate, useRoute } from "./lib/router";
 import { AppStateProvider } from "./state/AppState";
 import { useAppState } from "./state/useAppState";
 
+// A guest is NOT an account: no Supabase session, no rows, nothing server-side.
+const GUEST_USER = { id: "guest", name: "Guest", email: "", isGuest: true };
+const GUEST_KEY = "movieflix_guest";
+
 const Centered = ({ children }) => (
   <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4 text-center">{children}</div>
 );
 
 // Signed-in experience: suspension check, profile gate, protected routes.
-function Shell({ user, onLogout }) {
+function Shell({ user, onLogout, onSignUp }) {
   const route = useRoute();
   const { chosen, account, isAdmin } = useAppState();
   const [name, id] = [route.parts[0] ?? "home", route.parts[1]];
@@ -52,7 +56,7 @@ function Shell({ user, onLogout }) {
       page = <SearchResults query={route.query.get("q") ?? ""} />;
       break;
     case "list":
-      page = <MyList />;
+      page = <MyList isGuest={user.isGuest} />;
       break;
     case "coming-soon":
       page = <ComingSoon />;
@@ -75,7 +79,7 @@ function Shell({ user, onLogout }) {
 
   return (
     <div className="min-h-screen w-full">
-      <Navbar route={route} user={user} onLogout={onLogout} />
+      <Navbar route={route} user={user} onLogout={onLogout} onSignUp={onSignUp} />
       {page}
     </div>
   );
@@ -85,6 +89,7 @@ function App() {
   const [auth, setAuth] = useState({ loading: true, user: null, recovery: false });
   const [page, setPage] = useState("landing"); // landing | login | register | forgot
   const [prefill, setPrefill] = useState("");
+  const [guest, setGuest] = useState(() => localStorage.getItem(GUEST_KEY) === "1");
 
   useEffect(
     () =>
@@ -104,7 +109,23 @@ function App() {
     window.scrollTo(0, 0);
   };
 
+  const enterGuest = () => {
+    localStorage.setItem(GUEST_KEY, "1");
+    sessionStorage.removeItem("movieflix_profile_chosen");
+    setGuest(true);
+    navigate("/");
+  };
+
+  const leaveGuest = (next = "landing") => {
+    localStorage.removeItem(GUEST_KEY);
+    sessionStorage.removeItem("movieflix_profile_chosen");
+    setGuest(false);
+    navigate("/");
+    go(next);
+  };
+
   const handleLogout = async () => {
+    if (!auth.user) return leaveGuest();
     sessionStorage.removeItem("movieflix_profile_chosen");
     await logout();
     navigate("/");
@@ -121,15 +142,17 @@ function App() {
   if (auth.user && auth.recovery)
     return <ResetPassword onDone={() => setAuth((a) => ({ ...a, recovery: false }))} />;
 
-  if (auth.user)
+  // A real signed-in user always wins over guest mode.
+  const current = auth.user ?? (guest ? GUEST_USER : null);
+  if (current)
     return (
-      <AppStateProvider user={auth.user}>
-        <Shell user={auth.user} onLogout={handleLogout} />
+      <AppStateProvider key={current.id} user={current}>
+        <Shell user={current} onLogout={handleLogout} onSignUp={() => leaveGuest("register")} />
       </AppStateProvider>
     );
 
   if (page === "login")
-    return <Login initialEmail={prefill} onHome={() => go("landing")} onRegister={() => go("register")} onForgot={() => go("forgot")} />;
+    return <Login initialEmail={prefill} onHome={() => go("landing")} onRegister={() => go("register")} onForgot={() => go("forgot")} onGuest={enterGuest} />;
   if (page === "register")
     return <Register initialEmail={prefill} onHome={() => go("landing")} onSignIn={() => go("login")} />;
   if (page === "forgot")

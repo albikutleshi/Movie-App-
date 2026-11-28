@@ -4,7 +4,7 @@ import PosterWall from "../components/PosterWall";
 import { AuthCard, DemoNote, Field, PasswordInput } from "../components/AuthForm";
 import { login } from "../auth/authService";
 
-const Login = ({ initialEmail = "", onHome, onRegister, onForgot }) => {
+const Login = ({ initialEmail = "", onHome, onRegister, onForgot, onGuest }) => {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
@@ -70,6 +70,15 @@ const Login = ({ initialEmail = "", onHome, onRegister, onForgot }) => {
             </button>
           </div>
         </form>
+        <div className="flex items-center gap-3 mt-6 text-gray-500 text-xs">
+          <span className="flex-1 h-px bg-white/15" />OR<span className="flex-1 h-px bg-white/15" />
+        </div>
+        <button type="button" onClick={onGuest} className="btn nf-btn-ghost w-full mt-4 text-base">
+          Continue as Guest
+        </button>
+        <p className="text-xs text-gray-400 mt-2 text-left">
+          No account or email needed. Guest data (like My List) is saved only in this browser and is not synced across devices.
+        </p>
         <p className="mt-8 text-gray-400 text-left">
           New to Movieflix?{" "}
           <button onClick={onRegister} className="text-white hover:underline">Sign up now.</button>

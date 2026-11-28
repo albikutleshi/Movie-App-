@@ -5,7 +5,7 @@ import { useAppState } from "../state/useAppState";
 import NotificationBell from "./NotificationBell";
 import ProfileAvatar from "./ProfileAvatar";
 
-const Navbar = ({ route, user, onLogout }) => {
+const Navbar = ({ route, user, onLogout, onSignUp }) => {
   const { favorites, activeProfile, switchProfile, isAdmin } = useAppState();
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false); // mobile menu
@@ -162,7 +162,11 @@ const Navbar = ({ route, user, onLogout }) => {
             {profileOpen && (
               <div className="absolute right-0 mt-3 w-52 bg-[#181818] border border-white/15 rounded-md shadow-2xl p-2 text-left pw-rise">
                 <p className="px-3 py-2 text-sm font-semibold">{activeProfile.name}</p>
-                <p className="px-3 pb-2 text-xs text-gray-400 truncate">{user?.email}</p>
+                {user?.isGuest ? (
+                  <p className="px-3 pb-2 text-xs text-gray-400">Guest mode: your list is saved only in this browser and is not synced across devices.</p>
+                ) : (
+                  <p className="px-3 pb-2 text-xs text-gray-400 truncate">{user?.email}</p>
+                )}
                 <button
                   onClick={() => {
                     switchProfile();
@@ -172,8 +176,13 @@ const Navbar = ({ route, user, onLogout }) => {
                 >
                   Switch / edit profiles
                 </button>
+                {user?.isGuest && (
+                  <button onClick={onSignUp} className="w-full text-left text-sm px-3 py-2 rounded hover:bg-white/10 text-[#e50914] font-semibold">
+                    Create free account
+                  </button>
+                )}
                 <button onClick={onLogout} className="w-full text-left text-sm px-3 py-2 rounded hover:bg-white/10">
-                  Sign out
+                  {user?.isGuest ? "Exit guest mode" : "Sign out"}
                 </button>
               </div>
             )}
