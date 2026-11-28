@@ -68,3 +68,14 @@ html, body {
 
 .nf-row { scrollbar-width: none; }
 .nf-row::-webkit-scrollbar { display: none; }
+
+/* ===== Landing animations ===== */
+@keyframes pw-fade { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes pw-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pw-drift { from { transform: rotate(-8deg) translateY(0); } to { transform: rotate(-8deg) translateY(-3%); } }
+.pw-fade { animation: pw-fade .8s ease both; }
+.pw-rise { animation: pw-rise .8s ease both; }
+.pw-tilt { transform: rotate(-8deg); animation: pw-drift 30s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .pw-fade, .pw-rise, .pw-tilt { animation: none; }
+}

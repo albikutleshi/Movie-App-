@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const Navbar = ({ view, onViewChange, favoritesCount, term, onTermChange, onSearch }) => {
+const Navbar = ({ view, onViewChange, favoritesCount, term, onTermChange, onSearch, user, onLogout }) => {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -55,6 +55,11 @@ const Navbar = ({ view, onViewChange, favoritesCount, term, onTermChange, onSear
         <button type="submit" className="btn btn-sm nf-btn-red">
           Search
         </button>
+        {user && (
+          <button type="button" onClick={onLogout} className="btn btn-sm nf-btn-ghost hidden sm:inline-flex" title={user.email}>
+            Sign out
+          </button>
+        )}
       </form>
     </nav>
   );
