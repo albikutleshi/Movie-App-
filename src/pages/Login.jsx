@@ -4,7 +4,7 @@ import PosterWall from "../components/PosterWall";
 import { AuthCard, DemoNote, Field, PasswordInput } from "../components/AuthForm";
 import { login } from "../auth/authService";
 
-const Login = ({ initialEmail = "", onHome, onRegister, onForgot, onGuest }) => {
+const Login = ({ notice = "", initialEmail = "", onHome, onRegister, onForgot, onGuest }) => {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
@@ -33,6 +33,11 @@ const Login = ({ initialEmail = "", onHome, onRegister, onForgot, onGuest }) => 
       <LandingNav onHome={onHome} showSignIn={false} />
       <AuthCard title="Sign In">
         <form onSubmit={submit} noValidate>
+          {notice && !errors.form && (
+            <div role="alert" className="mb-4 rounded bg-[#e87c03] text-white text-sm p-3 text-left">
+              {notice} Please request a new link or sign in.
+            </div>
+          )}
           {errors.form && (
             <div role="alert" className="mb-4 rounded bg-[#e87c03] text-white text-sm p-3 text-left">
               {errors.form}{" "}

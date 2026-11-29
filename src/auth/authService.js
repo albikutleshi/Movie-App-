@@ -26,13 +26,18 @@ export function subscribe(cb) {
 
 const friendly = (error) => {
   const m = (error.message || "").toLowerCase();
+  const code = error.code || "";
   if (m.includes("failed to fetch") || m.includes("networkerror")) return "Can't reach the server. Check your internet connection and try again.";
-  if (m.includes("invalid login")) return "Incorrect email or password.";
-  if (m.includes("not confirmed")) return "Please confirm your email address first. Check your inbox.";
-  if (m.includes("already registered")) return "An account with this email already exists.";
-  if (m.includes("rate limit") || error.status === 429) return "Too many attempts. Please wait a moment and try again.";
-  if (m.includes("password") && m.includes("characters")) return "Your password is too short.";
-  if (m.includes("same password")) return "Choose a password different from your current one.";
+  if (code === "over_email_send_rate_limit" || m.includes("email rate limit"))
+    return "Too many emails were requested. Please wait a few minutes before trying again.";
+  if (code === "over_request_rate_limit" || code === "over_sms_send_rate_limit" || error.status === 429 || m.includes("rate limit") || m.includes("too many"))
+    return "Too many attempts. Please wait a moment and try again.";
+  if (code === "email_not_confirmed" || m.includes("not confirmed")) return "Please confirm your email address first. Check your inbox.";
+  if (code === "invalid_credentials" || m.includes("invalid login")) return "Incorrect email or password.";
+  if (code === "user_already_exists" || m.includes("already registered")) return "An account with this email already exists.";
+  if (code === "weak_password" || (m.includes("password") && (m.includes("characters") || m.includes("weak")))) return "That password is too weak. Use at least 8 characters.";
+  if (code === "same_password" || m.includes("same password")) return "Choose a password different from your current one.";
+  if (code === "signup_disabled") return "Sign-ups are currently disabled.";
   return error.message || "Something went wrong. Please try again.";
 };
 
@@ -45,7 +50,10 @@ export async function register({ name, email, password }) {
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
-    options: { data: { name: name.trim() } },
+    options: {
+      data: { name: name.trim() },
+      emailRedirectTo: window.location.origin,
+    },
   });
   if (error) throw new Error(friendly(error));
   // Supabase returns an obfuscated user with no identities when the email is already taken.
@@ -76,7 +84,7 @@ export async function logout() {
 export async function requestPasswordReset(email) {
   if (!supabase) throw new Error("Password reset needs the Supabase backend. It isn't available in demo mode.");
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
-  if (error && error.status === 429) throw new Error(friendly(error));
+  if (error && (error.status === 429 || error.code?.startsWith("over_"))) throw new Error(friendly(error));
   // Deliberately no error for unknown emails: never reveal which emails have accounts.
 }
 

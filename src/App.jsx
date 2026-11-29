@@ -87,9 +87,26 @@ function Shell({ user, onLogout, onSignUp }) {
 
 function App() {
   const [auth, setAuth] = useState({ loading: true, user: null, recovery: false });
-  const [page, setPage] = useState("landing"); // landing | login | register | forgot
+  // Expired/invalid email links may use a hash or query string. Show them on sign-in.
+  const [notice] = useState(() => {
+    const hashParams = new URLSearchParams(window.location.hash.slice(1));
+    const queryParams = new URLSearchParams(window.location.search);
+    return (hashParams.get("error_description") ?? queryParams?.get("error_description") ?? "")
+      .replace(/\+/g, " ");
+  });
+  const [page, setPage] = useState(() => {
+    if (notice) return "login";
+    if (window.location.pathname === "/login") return "login";
+    if (window.location.pathname === "/register") return "register";
+    if (window.location.pathname === "/forgot-password") return "forgot";
+    return "landing";
+  }); // landing | login | register | forgot
   const [prefill, setPrefill] = useState("");
   const [guest, setGuest] = useState(() => localStorage.getItem(GUEST_KEY) === "1");
+
+  useEffect(() => {
+    if (notice) history.replaceState(null, "", window.location.pathname);
+  }, [notice]);
 
   useEffect(
     () =>
@@ -152,7 +169,7 @@ function App() {
     );
 
   if (page === "login")
-    return <Login initialEmail={prefill} onHome={() => go("landing")} onRegister={() => go("register")} onForgot={() => go("forgot")} onGuest={enterGuest} />;
+    return <Login notice={notice} initialEmail={prefill} onHome={() => go("landing")} onRegister={() => go("register")} onForgot={() => go("forgot")} onGuest={enterGuest} />;
   if (page === "register")
     return <Register initialEmail={prefill} onHome={() => go("landing")} onSignIn={() => go("login")} />;
   if (page === "forgot")
