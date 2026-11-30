@@ -59,8 +59,29 @@ export function createLocalBackend(user) {
     async setActiveProfile(id) {
       localStorage.setItem(K.active, id);
     },
-    async recordProgress() {
-      /* Watch history is only recorded by the future player (and only with the real backend). */
+    async recordProgress(profileId, movie, playback) {
+      const duration = Math.max(0, Number(playback.duration_seconds) || 0);
+      const position = Math.max(0, Math.min(duration, Number(playback.playback_position_seconds) || 0));
+      const progress = duration > 0 ? position / duration : 0;
+      const history = read(K.history, []).filter(
+        (item) => !(item.profile_id === profileId && item.id === movie.id),
+      );
+      write(K.history, [
+        {
+          id: movie.id,
+          title: movie.title,
+          poster_path: movie.poster_path,
+          backdrop_path: movie.backdrop_path,
+          progress,
+          video_provider: playback.video_provider,
+          video_key: playback.video_key,
+          playback_position_seconds: position,
+          duration_seconds: duration,
+          completed: progress >= 0.95,
+          profile_id: profileId,
+        },
+        ...history,
+      ]);
     },
   };
 }

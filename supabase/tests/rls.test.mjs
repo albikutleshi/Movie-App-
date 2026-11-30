@@ -22,6 +22,7 @@ await db.exec(`
   grant execute on function auth.uid() to anon, authenticated;
 `);
 await db.exec(readFileSync(new URL("../migrations/20261128000000_init.sql", import.meta.url), "utf8"));
+await db.exec(readFileSync(new URL("../migrations/20261130000000_watch_video_resume.sql", import.meta.url), "utf8"));
 
 // Run SQL as a signed-in user (or anon) with RLS enforced.
 async function as(uid, sql, params) {
@@ -97,10 +98,21 @@ await rejects("profile name length enforced", () => as(U.a, "insert into profile
 
 await ok("watch history + continue_watching view", async () => {
   const pid = (await as(U.a, "select id from profiles limit 1")).rows[0].id;
-  await as(U.a, "insert into watch_history (account_id,profile_id,tmdb_id,title,progress) values ($1,$2,1,'In progress',0.4),($1,$2,2,'Done',1),($1,$2,3,'Barely',0.005)", [U.a, pid]);
+  await as(U.a, `insert into watch_history
+    (account_id,profile_id,tmdb_id,title,progress,video_provider,video_key,playback_position_seconds,duration_seconds)
+    values
+    ($1,$2,1,'In progress',0.4,'youtube','abcdefghijk',40,100),
+    ($1,$2,2,'Done',1,'youtube','lmnopqrstuv',100,100),
+    ($1,$2,3,'No approved source',0.4,null,null,0,0)`, [U.a, pid]);
   const r = await as(U.a, "select title from continue_watching");
   eq(r.rows.length, 1, "rows"); eq(r.rows[0].title, "In progress", "title");
+  const resume = (await as(U.a, "select video_key,playback_position_seconds,duration_seconds from continue_watching where tmdb_id=1")).rows[0];
+  eq(resume.video_key, "abcdefghijk", "approved source"); eq(resume.playback_position_seconds, 40, "resume position"); eq(resume.duration_seconds, 100, "duration");
   eq((await as(U.b, "select * from continue_watching")).rows.length, 0, "other user's view");
+});
+await rejects("watch history rejects non-YouTube sources", async () => {
+  const pid = (await as(U.a, "select id from profiles limit 1")).rows[0].id;
+  await as(U.a, "insert into watch_history (account_id,profile_id,tmdb_id,title,video_provider,video_key) values ($1,$2,8,'Bad source','vimeo','abcdefghijk')", [U.a, pid]);
 });
 await rejects("cannot attach history to another user's profile", async () => {
   const bProfile = (await as(U.b, "select id from profiles limit 1")).rows[0].id;

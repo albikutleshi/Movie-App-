@@ -165,9 +165,31 @@ export function AppStateProvider({ user, children }) {
         persist(() => backend.removeProfile(id), () => setProfiles((l) => [...l, removed]));
       },
 
-      // Continue Watching for the active profile (empty until the player records progress).
       history: history.filter((h) => !h.profile_id || h.profile_id === activeProfile?.id),
-      recordProgress: (movie, progress) => activeProfile && backend.recordProgress(activeProfile.id, movie, progress),
+      recordProgress: async (movie, playback) => {
+        if (!activeProfile) return;
+        const progress = playback.duration_seconds > 0
+          ? playback.playback_position_seconds / playback.duration_seconds
+          : 0;
+        const entry = {
+          id: movie.id,
+          title: movie.title,
+          poster_path: movie.poster_path,
+          backdrop_path: movie.backdrop_path,
+          progress,
+          video_provider: playback.video_provider,
+          video_key: playback.video_key,
+          playback_position_seconds: playback.playback_position_seconds,
+          duration_seconds: playback.duration_seconds,
+          completed: progress >= 0.95,
+          profile_id: activeProfile.id,
+        };
+        await backend.recordProgress(activeProfile.id, movie, playback);
+        setHistory((items) => [
+          entry,
+          ...items.filter((item) => !(item.profile_id === activeProfile.id && item.id === movie.id)),
+        ]);
+      },
 
       showToast,
     };

@@ -30,18 +30,16 @@ const Home = () => {
   const featuredId = catalog.featured[0];
   const featured = useAsync(() => (featuredId ? api.details(featuredId) : Promise.resolve(null)), String(featuredId));
   const heroMovie = featuredId ? featured.data : trending.data?.[0];
-  const cw = buildContinueWatching(trending.data ?? [], history);
+  const cw = buildContinueWatching(history);
 
   return (
-    <>
+    <main className="catalog-page min-h-screen pb-12">
       <Hero movie={heroMovie} />
-      <div className="-mt-16 relative z-10">
+      <div className="catalog-rows relative z-10">
         <MovieRow
           title="Continue Watching"
-          subtitle={cw.isDemo ? "Demo data. Your real viewing history will appear here once streaming is available." : undefined}
+          subtitle="Pick up where you left off with an official trailer."
           movies={cw.items}
-          loading={trending.loading}
-          badge={cw.isDemo ? "DEMO" : undefined}
           progressOf={(m) => m.progress}
         />
         <MovieRow title="Trending Now" movies={trending.data} loading={trending.loading} />
@@ -56,7 +54,7 @@ const Home = () => {
         />
         <MovieRow title="Coming Soon" movies={upcoming.data} loading={upcoming.loading} />
       </div>
-    </>
+    </main>
   );
 };
 

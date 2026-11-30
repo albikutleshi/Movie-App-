@@ -25,6 +25,17 @@ export const GENRES = [
 export const img = (path, size = "w500") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 
+export const officialTrailers = (movie) =>
+  (movie?.videos?.results ?? [])
+    .filter(
+      (video) =>
+        video.site === "YouTube" &&
+        video.type === "Trailer" &&
+        video.official === true &&
+        /^[A-Za-z0-9_-]{11}$/.test(video.key ?? ""),
+    )
+    .sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+
 // Titles an admin has hidden (loaded once after sign-in).
 let hiddenIds = new Set();
 export const setHiddenIds = (ids) => {
@@ -62,7 +73,7 @@ export const api = {
       sort_by: SORTS[sort] ?? SORTS.popular,
       "vote_count.gte": sort === "rating" ? 300 : 0,
     }).then((d) => ({ results: withPoster(d.results), totalPages: Math.min(d.total_pages, 500) })),
-  details: (id) => get(`movie/${id}`, { append_to_response: "credits,similar" }),
+  details: (id) => get(`movie/${id}`, { append_to_response: "credits,similar,videos" }),
 
   // Suggestions for the navbar search box: movies and people.
   async suggest(q) {

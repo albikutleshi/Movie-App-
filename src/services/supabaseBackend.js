@@ -47,6 +47,11 @@ export function createSupabaseBackend(user) {
           poster_path: h.poster_path,
           backdrop_path: h.backdrop_path,
           progress: h.progress,
+          video_provider: h.video_provider,
+          video_key: h.video_key,
+          playback_position_seconds: h.playback_position_seconds,
+          duration_seconds: h.duration_seconds,
+          completed: h.completed,
           profile_id: h.profile_id,
         })),
         catalog: {
@@ -111,9 +116,10 @@ export function createSupabaseBackend(user) {
       check(await supabase.from("preferences").upsert({ account_id: uid, active_profile_id: id }, { onConflict: "account_id" }));
     },
 
-    // Called by the future streaming player. Not used by the UI yet (no fake playback).
-    async recordProgress(profileId, movie, progress) {
-      const p = Math.max(0, Math.min(1, progress));
+    async recordProgress(profileId, movie, playback) {
+      const duration = Math.max(0, Number(playback.duration_seconds) || 0);
+      const position = Math.max(0, Math.min(duration, Number(playback.playback_position_seconds) || 0));
+      const progress = duration > 0 ? position / duration : 0;
       check(
         await supabase.from("watch_history").upsert(
           {
@@ -123,8 +129,12 @@ export function createSupabaseBackend(user) {
             title: clip(movie.title, 300) ?? "Untitled",
             poster_path: clip(movie.poster_path, 200),
             backdrop_path: clip(movie.backdrop_path, 200),
-            progress: p,
-            completed: p >= 0.95,
+            progress,
+            video_provider: playback.video_provider,
+            video_key: playback.video_key,
+            playback_position_seconds: position,
+            duration_seconds: duration,
+            completed: progress >= 0.95,
             last_watched_at: new Date().toISOString(),
           },
           { onConflict: "profile_id,tmdb_id" },

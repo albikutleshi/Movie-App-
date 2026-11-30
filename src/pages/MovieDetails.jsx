@@ -1,104 +1,167 @@
-import { img } from "../api/tmdb";
-import { api, GENRES } from "../api/tmdb";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { img, api, GENRES, officialTrailers } from "../api/tmdb";
 import { navigate } from "../lib/router";
 import { formatDate, runtime, year } from "../lib/format";
 import { useAsync } from "../hooks/useAsync";
 import { useAppState } from "../state/useAppState";
 import ErrorMessage from "../components/ErrorMessage";
 import MovieRow from "../components/MovieRow";
+import VideoPlayer from "../components/VideoPlayer";
 
 const MovieDetails = ({ movieId }) => {
-  const { isFavorite, toggleFavorite, showToast } = useAppState();
+  const { isFavorite, toggleFavorite, history, recordProgress } = useAppState();
   const { data: movie, loading, error } = useAsync(() => api.details(movieId), movieId);
+  const [playing, setPlaying] = useState(false);
+  const [startPosition, setStartPosition] = useState(0);
+  const [unavailableKey, setUnavailableKey] = useState(null);
+  const playerSection = useRef(null);
 
-  if (loading) return <div className="pt-28 px-4 sm:px-12"><div className="h-[60vh] rounded-md nf-shimmer" /></div>;
-  if (error || !movie) return <div className="pt-28 px-4 sm:px-12"><ErrorMessage message="Failed to load this movie." /></div>;
+  const trailer = officialTrailers(movie)[0];
+  const saved = history.find((item) => item.id === Number(movieId));
+  const canPlay = Boolean(trailer && unavailableKey !== trailer.key);
+  const initialPosition = saved?.video_provider === "youtube" && saved.video_key === trailer?.key
+    ? saved.playback_position_seconds
+    : 0;
+  const savePlayback = useCallback(
+    (playback) => movie && recordProgress(movie, playback),
+    [movie, recordProgress],
+  );
+
+  useEffect(() => {
+    if (playing) playerSection.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [playing]);
+
+  if (loading) return <div className="pt-28 px-5 sm:px-10"><div className="h-[60vh] rounded-2xl nf-shimmer" /></div>;
+  if (error || !movie) return <div className="pt-28 px-5 sm:px-10"><ErrorMessage message="Failed to load this movie." /></div>;
 
   const cast = movie.credits?.cast?.slice(0, 12) ?? [];
-  const director = movie.credits?.crew?.find((c) => c.job === "Director");
-  const similar = (movie.similar?.results ?? []).filter((m) => m.poster_path);
-  const bg = img(movie.backdrop_path, "original");
+  const director = movie.credits?.crew?.find((person) => person.job === "Director");
+  const similar = (movie.similar?.results ?? []).filter((item) => item.poster_path);
+  const backdrop = img(movie.backdrop_path, "original");
+  const resume = initialPosition > 0;
+  const startTrailer = () => {
+    setStartPosition(initialPosition);
+    setPlaying(true);
+  };
 
   return (
-    <main className="min-h-screen text-left">
+    <main className="catalog-page min-h-screen pb-16 text-left">
       <section
-        className="relative bg-cover bg-center"
-        style={bg ? { backgroundImage: `url(${bg})` } : undefined}
+        className="relative min-h-[68vh] sm:min-h-[76vh] bg-cover bg-center"
+        style={backdrop ? { backgroundImage: `url(${backdrop})` } : undefined}
       >
-        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/80 to-black/40" />
-        <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-[#141414] to-transparent" />
-        <div className="relative z-10 px-4 sm:px-12 pt-28 pb-16 flex flex-col md:flex-row gap-8 pw-rise">
-          <img
-            src={img(movie.poster_path) || "https://via.placeholder.com/500x750?text=No+Image"}
-            alt={movie.title}
-            className="w-48 sm:w-64 rounded-md shadow-2xl self-center md:self-start"
-          />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#090b0d]/95 via-[#090b0d]/75 to-[#090b0d]/35" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0b0d0f] via-transparent to-black/20" />
+        <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 pt-28 sm:pt-36 pb-12 sm:pb-16 grid md:grid-cols-[minmax(190px,280px)_1fr] gap-8 lg:gap-12 items-center">
+          <div className="w-40 sm:w-56 md:w-full mx-auto md:mx-0">
+            {img(movie.poster_path) ? (
+              <img src={img(movie.poster_path)} alt={`${movie.title} poster`} className="w-full aspect-[2/3] object-cover rounded-xl shadow-2xl ring-1 ring-white/15" />
+            ) : (
+              <div className="aspect-[2/3] rounded-xl bg-slate-800 grid place-items-center text-center p-4">{movie.title}</div>
+            )}
+          </div>
           <div className="max-w-3xl">
-            <h1 className="text-4xl sm:text-5xl font-extrabold mb-2">{movie.title}</h1>
-            {movie.tagline && <p className="italic text-gray-300 mb-4">{movie.tagline}</p>}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mb-4">
-              <span className="text-green-400 font-bold">★ {movie.vote_average ? movie.vote_average.toFixed(1) : "N/A"}</span>
-              <span>{year(movie.release_date)}</span>
-              <span>{runtime(movie.runtime)}</span>
-              <span className="border border-white/40 px-1.5 rounded text-xs">HD</span>
+            <p className="catalog-eyebrow mb-3">MOVIE DETAILS</p>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">{movie.title}</h1>
+            {movie.tagline && <p className="italic text-gray-300 mt-3">{movie.tagline}</p>}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-5 mb-4 text-gray-200">
+              <span className="text-amber-300 font-bold">★ {movie.vote_average ? movie.vote_average.toFixed(1) : "N/A"}</span>
+              <span>{year(movie.release_date) || "Release date unknown"}</span>
+              {movie.runtime > 0 && <span>{runtime(movie.runtime)}</span>}
+              <span className="border border-white/30 px-2 py-0.5 rounded text-xs">{movie.status || "Movie"}</span>
             </div>
             <div className="flex flex-wrap gap-2 mb-5">
-              {movie.genres.map((g) => {
-                const known = GENRES.find((x) => x.id === g.id);
+              {(movie.genres ?? []).map((genre) => {
+                const known = GENRES.find((item) => item.id === genre.id);
                 return (
                   <button
-                    key={g.id}
+                    key={genre.id}
                     onClick={() => known && navigate(`/category/${known.key}`)}
-                    className="px-3 py-1 rounded-full text-sm bg-white/10 hover:bg-[#e50914] transition-colors"
+                    className="px-3 py-1 rounded-full text-sm bg-white/10 hover:bg-white/20 transition-colors"
                   >
-                    {g.name}
+                    {genre.name}
                   </button>
                 );
               })}
             </div>
-            <p className="text-lg text-gray-100 leading-relaxed mb-6">{movie.overview || "No description available."}</p>
-            <div className="flex flex-wrap gap-3 mb-6">
-              <button className="btn nf-btn-red btn-lg" onClick={() => showToast("Coming Soon – Streaming will be available soon.")}>
-                ▶ Play
-              </button>
-              <button className="btn nf-btn-ghost btn-lg" onClick={() => toggleFavorite(movie)}>
+            <p className="text-base sm:text-lg text-gray-100 leading-relaxed mb-6">
+              {movie.overview || "No description available."}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {canPlay ? (
+                <button className="btn catalog-cta px-6" onClick={startTrailer} disabled={playing}>
+                  {playing ? "Trailer playing" : resume ? "▶ Resume trailer" : "▶ Play trailer"}
+                </button>
+              ) : (
+                <button className="btn catalog-unavailable px-6" disabled>Video unavailable</button>
+              )}
+              <button className="btn nf-btn-ghost border border-white/20" onClick={() => toggleFavorite(movie)}>
                 {isFavorite(movie.id) ? "✓ In My List" : "+ Add to My List"}
               </button>
             </div>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm text-gray-300">
-              <dt className="text-gray-500">Release date</dt><dd>{formatDate(movie.release_date)}</dd>
-              {director && (<><dt className="text-gray-500">Director</dt><dd>{director.name}</dd></>)}
-              <dt className="text-gray-500">Status</dt><dd>{movie.status}</dd>
-            </dl>
+            {!trailer && <p className="mt-3 text-sm text-gray-400">Video unavailable — no official trailer is listed for this movie.</p>}
+            {trailer && unavailableKey === trailer.key && (
+              <p role="status" className="mt-3 text-sm text-gray-300">Video unavailable — this trailer cannot be played here.</p>
+            )}
           </div>
         </div>
       </section>
 
+      {playing && trailer && canPlay && (
+        <section ref={playerSection} className="max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-8">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <p className="catalog-eyebrow">OFFICIAL YOUTUBE TRAILER</p>
+              <h2 className="text-xl font-semibold mt-1">{movie.title}</h2>
+            </div>
+            <button className="btn nf-btn-ghost" onClick={() => setPlaying(false)}>Close trailer</button>
+          </div>
+          <VideoPlayer
+            videoKey={trailer.key}
+            initialPosition={startPosition}
+            onProgress={savePlayback}
+            onUnavailable={() => setUnavailableKey(trailer.key)}
+          />
+        </section>
+      )}
+
+      <section className="max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-8">
+        <h2 className="text-2xl font-bold mb-4">About the film</h2>
+        <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-4 text-sm">
+          <div><dt className="text-gray-500">Release date</dt><dd className="mt-1">{formatDate(movie.release_date)}</dd></div>
+          {director && <div><dt className="text-gray-500">Director</dt><dd className="mt-1">{director.name}</dd></div>}
+          <div><dt className="text-gray-500">Status</dt><dd className="mt-1">{movie.status || "—"}</dd></div>
+          {movie.production_countries?.length > 0 && (
+            <div><dt className="text-gray-500">Country</dt><dd className="mt-1">{movie.production_countries.map((country) => country.name).join(", ")}</dd></div>
+          )}
+        </dl>
+      </section>
+
       {cast.length > 0 && (
-        <section className="px-4 sm:px-12 py-8">
+        <section className="max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-8">
           <h2 className="text-2xl font-bold mb-4">Cast</h2>
-          <div className="flex gap-4 overflow-x-auto nf-row pb-2">
-            {cast.map((c) => (
+          <div className="flex gap-4 overflow-x-auto nf-row pb-3">
+            {cast.map((person) => (
               <button
-                key={c.id}
-                onClick={() => navigate(`/search?q=${encodeURIComponent(c.name)}`)}
-                className="shrink-0 w-28 text-center group"
+                key={person.id}
+                onClick={() => navigate(`/search?q=${encodeURIComponent(person.name)}`)}
+                className="shrink-0 w-24 sm:w-28 text-center group"
               >
-                {c.profile_path ? (
-                  <img src={img(c.profile_path, "w185")} alt={c.name} loading="lazy" className="w-28 h-28 rounded-full object-cover mb-2 group-hover:ring-2 ring-[#e50914] transition" />
+                {person.profile_path ? (
+                  <img src={img(person.profile_path, "w185")} alt={person.name} loading="lazy" className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover mb-2 group-hover:ring-2 ring-[#e3ad69] transition" />
                 ) : (
-                  <div className="w-28 h-28 rounded-full bg-[#2a2a2a] mb-2 flex items-center justify-center text-3xl">👤</div>
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#20252a] mb-2 grid place-items-center text-3xl" aria-hidden="true">◉</div>
                 )}
-                <p className="text-sm font-medium leading-tight">{c.name}</p>
-                <p className="text-xs text-gray-400 leading-tight">{c.character}</p>
+                <span className="block text-sm font-medium leading-tight">{person.name}</span>
+                <span className="block text-xs text-gray-400 leading-tight mt-1">{person.character}</span>
               </button>
             ))}
           </div>
         </section>
       )}
 
-      <div className="pb-16">
-        <MovieRow title="Similar Movies" movies={similar} />
+      <div className="pt-8">
+        <MovieRow title="More like this" movies={similar} />
       </div>
     </main>
   );

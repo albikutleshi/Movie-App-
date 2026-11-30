@@ -2,11 +2,11 @@
 
 A Netflix-inspired streaming platform **frontend with a real Supabase backend**: React + Vite + Tailwind + daisyUI, movie data from [TMDB](https://www.themoviedb.org/).
 
-> Streaming is **not implemented**. The Play button shows "Coming Soon". Continue Watching shows clearly-labelled **demo** items until a player records real progress.
+> MovieFlix is a movie catalog, not a full-film streaming service. Playback is limited to official YouTube trailers listed by TMDB; titles without an embeddable approved trailer show **Video unavailable**. Continue Watching contains only trailers with real playback progress.
 
 ## Features
 - Cinematic landing page, Supabase Auth: sign up, sign in, sign out, forgot/reset password, persistent sessions ("Remember me")
-- Per-user, cross-device data: **My List, profiles, reminders, watch history / Continue Watching, preferences** (PostgreSQL + Row Level Security)
+- Per-user, cross-device data: **My List, profiles, reminders, trailer resume / Continue Watching, preferences** (PostgreSQL + Row Level Security)
 - Protected admin dashboard: user stats, recent registrations, user management (roles, suspend), movie management (feature / hide titles)
 - TMDB-powered home carousels, movie details, categories, smart search (title / actor / genre), Coming Soon with reminders
 - **Guest mode:** "Continue as Guest" on the sign-in page lets anyone browse, search and keep a temporary My List without an account. Guest data lives only in that browser's localStorage (not synced, erased if browser data is cleared). Guests never contact Supabase, so RLS is never bypassed and no fake accounts are created. Admin-hidden/featured titles don't apply to guests (they need a signed-in session to read them).
@@ -37,10 +37,9 @@ VITE_SUPABASE_ANON_KEY=<Supabase > Project Settings > API > anon / publishable k
 **Never** put the `service_role` key in this project. Anything starting with `VITE_` is shipped to the browser. The anon key is designed to be public; security comes from Row Level Security. `.env` is git-ignored.
 
 ### 3. Run the database migration
-Open **Supabase > SQL Editor > New query**, paste the whole contents of
-`supabase/migrations/20261128000000_init.sql`, and click **Run**. (With the Supabase CLI: `supabase link` then `supabase db push`.)
+For a new project, run the SQL files in `supabase/migrations/` in timestamp order from **Supabase > SQL Editor**. For a project that already ran the initial migration, run the additive `20261130000000_watch_video_resume.sql` migration once. (With the Supabase CLI: `supabase link` then `supabase db push`.)
 
-This creates the tables (`accounts`, `profiles`, `favorites`, `watch_history` + `continue_watching` view, `reminders`, `preferences`, `catalog_overrides`), their relationships, RLS policies, grants, input constraints, the sign-up trigger, and the admin functions.
+The migrations create the tables (`accounts`, `profiles`, `favorites`, `watch_history` + `continue_watching` view, `reminders`, `preferences`, `catalog_overrides`), their relationships, RLS policies, grants, input constraints, the sign-up trigger, and admin functions. The trailer-resume migration stores a YouTube trailer key and playback position/duration on the existing per-profile history rows; it does not add video files or full-film streams.
 
 ### 4. Configure authentication
 In **Supabase > Authentication**:
@@ -94,4 +93,4 @@ It checks cross-user isolation, anonymous access, privilege escalation attempts,
 - `src/pages/`, `src/components/`, `src/lib/router.js`
 
 ## Preparing for streaming
-`recordProgress(movie, progress)` (in `useAppState`) already writes per-profile progress to `watch_history`; the future player only needs to call it. Continue Watching then switches from demo data to real data automatically.
+The app requests TMDB's official YouTube trailer records and only enables playback for records marked official and typed as a trailer. The embedded player records its real playback position and duration to the active profile's `watch_history` row; signed-in users sync through Supabase, while demo/guest history stays in browser storage. `continue_watching` excludes entries without an approved YouTube source and real progress. No full-film sources are configured or inferred.
