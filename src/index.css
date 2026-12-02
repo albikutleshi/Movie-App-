@@ -93,6 +93,79 @@ html, body {
   background-size: cover;
 }
 
+.taste-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(227, 173, 105, .2);
+  border-radius: 1rem;
+  background:
+    radial-gradient(ellipse at 82% 18%, rgba(108, 76, 43, .22), transparent 34rem),
+    linear-gradient(135deg, rgba(28, 33, 37, .98), rgba(11, 13, 15, .98));
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .35);
+}
+.taste-panel::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 48px, rgba(255, 255, 255, .018) 49px 50px);
+  content: "";
+  pointer-events: none;
+}
+.taste-panel-setup {
+  display: flex;
+  min-height: min(760px, calc(100vh - 8rem));
+  align-items: center;
+  padding: clamp(1.25rem, 5vw, 4rem);
+}
+.taste-panel-edit {
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.taste-panel-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+.taste-genre-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: .75rem;
+}
+.taste-genre {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: .75rem;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: .75rem;
+  background: rgba(255, 255, 255, .045);
+  padding: .8rem 1rem;
+  color: #e5e7eb;
+  text-align: left;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.taste-genre:hover { border-color: rgba(227, 173, 105, .55); background: rgba(227, 173, 105, .08); }
+.taste-genre:focus-visible { outline: 3px solid #f0c58f; outline-offset: 3px; }
+.taste-genre-selected {
+  border-color: var(--catalog-gold);
+  background: rgba(227, 173, 105, .16);
+  color: #fff;
+}
+.taste-genre-mark {
+  display: grid;
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--catalog-gold);
+  font-size: .8rem;
+  line-height: 1;
+}
+
 .catalog-cta {
   background: var(--catalog-gold);
   border-color: var(--catalog-gold);
@@ -170,6 +243,7 @@ html, body {
   .catalog-rows { margin-top: -2rem; }
   .catalog-row { margin-bottom: 1.75rem; }
   .catalog-card:hover { transform: none; }
+  .taste-panel-setup { min-height: auto; }
 }
 
 /* ===== Landing animations ===== */
@@ -181,6 +255,7 @@ html, body {
 .pw-tilt { transform: rotate(-8deg); animation: pw-drift 30s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) {
   .pw-fade, .pw-rise, .pw-tilt { animation: none; }
+  .taste-genre { transition: none; }
 }
 
 @keyframes nf-shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppStateContext } from "./context";
 import Toast from "../components/Toast";
 import Spinner from "../components/Spinner";
-import { setHiddenIds } from "../api/tmdb";
+import { GENRES, setHiddenIds } from "../api/tmdb";
 import { createBackend } from "../services/backend";
 
 const MAX_PROFILES = 5;
@@ -19,6 +19,8 @@ export function AppStateProvider({ user, children }) {
   const [favorites, setFavorites] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [profiles, setProfiles] = useState([]);
+  const [profilePreferences, setProfilePreferences] = useState({});
+  const [profilePreferencesAvailable, setProfilePreferencesAvailable] = useState(true);
   const [activeId, setActiveId] = useState(null);
   const [history, setHistory] = useState([]);
   const [account, setAccount] = useState({ role: "user", is_suspended: false });
@@ -39,6 +41,8 @@ export function AppStateProvider({ user, children }) {
         setReminders(d.reminders);
         setProfiles(d.profiles);
         setActiveId(d.activeProfileId);
+        setProfilePreferences(d.profilePreferences);
+        setProfilePreferencesAvailable(d.profilePreferencesAvailable ?? true);
         setHistory(d.history);
         setAccount(d.account);
         setCatalog(d.catalog);
@@ -80,10 +84,27 @@ export function AppStateProvider({ user, children }) {
 
   const value = useMemo(() => {
     const activeProfile = profiles.find((p) => p.id === activeId) ?? profiles[0];
+    const activePreferences = profilePreferences[activeProfile?.id];
     return {
       account,
       isAdmin: account.role === "admin" && !account.is_suspended,
       catalog,
+      profilePreferencesAvailable,
+      favoriteGenres: activePreferences?.favoriteGenres ?? [],
+      genreSetupCompleted: activePreferences?.setupCompleted ?? false,
+      saveFavoriteGenres: async (genreIds) => {
+        if (!profilePreferencesAvailable) {
+          throw new Error("Profile preferences are unavailable until the database migration is applied.");
+        }
+        if (!activeProfile) throw new Error("Choose a profile before saving preferences.");
+        const supported = new Set(GENRES.map((genre) => genre.id));
+        const favoriteGenres = [...new Set(genreIds)].filter((id) => supported.has(id)).slice(0, 9);
+        await backend.saveProfilePreferences(activeProfile.id, favoriteGenres);
+        setProfilePreferences((current) => ({
+          ...current,
+          [activeProfile.id]: { favoriteGenres, setupCompleted: true },
+        }));
+      },
 
       favorites,
       isFavorite: (id) => favorites.some((f) => f.id === id),
@@ -193,7 +214,7 @@ export function AppStateProvider({ user, children }) {
 
       showToast,
     };
-  }, [favorites, reminders, profiles, activeId, chosen, history, account, catalog, backend, persist, showToast]);
+  }, [favorites, reminders, profiles, activeId, chosen, history, account, catalog, profilePreferences, profilePreferencesAvailable, backend, persist, showToast]);
 
   if (status === "loading")
     return (

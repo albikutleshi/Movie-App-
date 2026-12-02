@@ -73,6 +73,15 @@ export const api = {
       sort_by: SORTS[sort] ?? SORTS.popular,
       "vote_count.gte": sort === "rating" ? 300 : 0,
     }).then((d) => ({ results: withPoster(d.results), totalPages: Math.min(d.total_pages, 500) })),
+  byGenres(genreIds) {
+    const supportedIds = new Set(GENRES.map((genre) => genre.id));
+    const ids = [...new Set(genreIds)].filter((id) => supportedIds.has(id));
+    if (ids.length === 0) return Promise.resolve([]);
+    return get("discover/movie", {
+      with_genres: ids.join("|"),
+      sort_by: SORTS.popular,
+    }).then(results);
+  },
   details: (id) => get(`movie/${id}`, { append_to_response: "credits,similar,videos" }),
 
   // Suggestions for the navbar search box: movies and people.

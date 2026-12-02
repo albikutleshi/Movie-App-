@@ -23,6 +23,7 @@ await db.exec(`
 `);
 await db.exec(readFileSync(new URL("../migrations/20261128000000_init.sql", import.meta.url), "utf8"));
 await db.exec(readFileSync(new URL("../migrations/20261130000000_watch_video_resume.sql", import.meta.url), "utf8"));
+await db.exec(readFileSync(new URL("../migrations/20261201000000_profile_recommendation_preferences.sql", import.meta.url), "utf8"));
 
 // Run SQL as a signed-in user (or anon) with RLS enforced.
 async function as(uid, sql, params) {
@@ -95,6 +96,42 @@ await ok("cannot delete the last profile, can delete others", async () => {
   eq((await as(U.a, "delete from profiles where name='P0'")).affectedRows, 1, "extra profile");
 });
 await rejects("profile name length enforced", () => as(U.a, "insert into profiles (account_id,name) values ($1,'this name is far too long')", [U.a]));
+
+await ok("genre preferences are private to each profile", async () => {
+  const profiles = (await as(U.a, "select id from profiles order by created_at limit 1")).rows;
+  const primaryProfile = profiles[0].id;
+  const secondProfile = "10000000-0000-0000-0000-00000000000a";
+  await as(U.a, "insert into profiles (id,account_id,name) values ($1,$2,'Cinema')", [secondProfile, U.a]);
+  await as(U.a, "insert into profile_preferences (profile_id,favorite_genres,setup_completed) values ($1,array[28,35],true)", [primaryProfile]);
+  await as(U.a, "insert into profile_preferences (profile_id,favorite_genres,setup_completed) values ($1,array[27],true)", [secondProfile]);
+  const own = (await as(U.a, "select favorite_genres from profile_preferences where profile_id=$1", [primaryProfile])).rows[0];
+  const other = (await as(U.a, "select favorite_genres from profile_preferences where profile_id=$1", [secondProfile])).rows[0];
+  eq(own.favorite_genres.join(","), "28,35", "first profile genres");
+  eq(other.favorite_genres.join(","), "27", "second profile genres");
+  eq((await as(U.b, "select * from profile_preferences")).rows.length, 0, "other account isolation");
+  await as(U.a, `insert into profile_preferences (profile_id,favorite_genres,setup_completed)
+    values ($1,array[35],true)
+    on conflict (profile_id) do update set favorite_genres=excluded.favorite_genres`, [primaryProfile]);
+  const updated = (await as(U.a, "select favorite_genres from profile_preferences where profile_id=$1", [primaryProfile])).rows[0];
+  eq(updated.favorite_genres.join(","), "35", "profile preference upsert");
+  await as(U.a, "delete from profiles where id=$1", [secondProfile]);
+  eq((await as(U.a, "select * from profile_preferences where profile_id=$1", [secondProfile])).rows.length, 0, "profile deletion cascade");
+});
+await ok("skipping genre setup persists completion with no genres", async () => {
+  const profileId = (await as(U.b, "select id from profiles limit 1")).rows[0].id;
+  await as(U.b, "insert into profile_preferences (profile_id,favorite_genres,setup_completed) values ($1,'{}',true)", [profileId]);
+  const row = (await as(U.b, "select favorite_genres,setup_completed from profile_preferences where profile_id=$1", [profileId])).rows[0];
+  eq(row.favorite_genres.length, 0, "empty preferences");
+  eq(row.setup_completed, true, "setup completion");
+});
+await rejects("genre preferences cannot target another account's profile", async () => {
+  const aProfile = (await as(U.a, "select id from profiles limit 1")).rows[0].id;
+  await as(U.b, "insert into profile_preferences (profile_id,favorite_genres,setup_completed) values ($1,array[28],true)", [aProfile]);
+});
+await rejects("genre preferences reject unsupported TMDB genre ids", async () => {
+  const profileId = (await as(U.b, "select id from profiles limit 1")).rows[0].id;
+  await as(U.b, "insert into profile_preferences (profile_id,favorite_genres,setup_completed) values ($1,array[999],true)", [profileId]);
+});
 
 await ok("watch history + continue_watching view", async () => {
   const pid = (await as(U.a, "select id from profiles limit 1")).rows[0].id;

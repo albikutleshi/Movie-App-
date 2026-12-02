@@ -16,6 +16,7 @@ export function createLocalBackend(user) {
     profiles: `${ns}movieflix_profiles`,
     reminders: `${ns}movieflix_reminders`,
     active: `${ns}movieflix_active_profile`,
+    profilePreferences: `${ns}movieflix_profile_preferences`,
     history: `${ns}movieflix_watch_history`,
   };
   return {
@@ -30,6 +31,7 @@ export function createLocalBackend(user) {
         reminders: read(K.reminders, []),
         profiles,
         activeProfileId: localStorage.getItem(K.active),
+        profilePreferences: read(K.profilePreferences, {}),
         history: read(K.history, []),
         account: { role: "user", is_suspended: false },
         catalog: { hidden: [], featured: [] },
@@ -58,6 +60,11 @@ export function createLocalBackend(user) {
     },
     async setActiveProfile(id) {
       localStorage.setItem(K.active, id);
+    },
+    async saveProfilePreferences(profileId, favoriteGenres) {
+      const preferences = read(K.profilePreferences, {});
+      preferences[profileId] = { favoriteGenres, setupCompleted: true };
+      write(K.profilePreferences, preferences);
     },
     async recordProgress(profileId, movie, playback) {
       const duration = Math.max(0, Number(playback.duration_seconds) || 0);

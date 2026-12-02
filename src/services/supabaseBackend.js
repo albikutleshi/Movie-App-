@@ -25,22 +25,34 @@ export function createSupabaseBackend(user) {
   const uid = user.id;
   return {
     async load() {
-      const [account, favs, rems, profs, prefs, hist, catalog] = await Promise.all([
+      const [account, favs, rems, profs, prefs, profilePrefs, hist, catalog] = await Promise.all([
         supabase.from("accounts").select("role,is_suspended").eq("id", uid).single(),
         supabase.from("favorites").select("*").order("created_at"),
         supabase.from("reminders").select("*").order("created_at"),
         supabase.from("profiles").select("id,name,avatar").order("created_at"),
         supabase.from("preferences").select("active_profile_id").maybeSingle(),
+        supabase.from("profile_preferences").select("profile_id,favorite_genres,setup_completed"),
         supabase.from("continue_watching").select("*").limit(60),
         supabase.from("catalog_overrides").select("tmdb_id,status,updated_at").order("updated_at", { ascending: false }),
       ]);
+      const profilePreferencesUnavailable =
+        profilePrefs.error?.code === "PGRST205" &&
+        /public\.profile_preferences/i.test(profilePrefs.error.message ?? "");
       [account, favs, rems, profs, prefs, hist, catalog].forEach(check);
+      if (profilePrefs.error && !profilePreferencesUnavailable) check(profilePrefs);
       return {
         account: account.data,
         favorites: favs.data.map(favFromRow),
         reminders: rems.data.map((r) => ({ id: r.tmdb_id, title: r.title, poster_path: r.poster_path, release_date: r.release_date ?? "" })),
         profiles: profs.data,
         activeProfileId: prefs.data?.active_profile_id ?? null,
+        profilePreferencesAvailable: !profilePreferencesUnavailable,
+        profilePreferences: Object.fromEntries(
+          (profilePrefs.data ?? []).map((row) => [
+            row.profile_id,
+            { favoriteGenres: row.favorite_genres, setupCompleted: row.setup_completed },
+          ]),
+        ),
         history: hist.data.map((h) => ({
           id: h.tmdb_id,
           title: h.title,
@@ -114,6 +126,15 @@ export function createSupabaseBackend(user) {
     },
     async setActiveProfile(id) {
       check(await supabase.from("preferences").upsert({ account_id: uid, active_profile_id: id }, { onConflict: "account_id" }));
+    },
+
+    async saveProfilePreferences(profileId, favoriteGenres) {
+      check(
+        await supabase.from("profile_preferences").upsert(
+          { profile_id: profileId, favorite_genres: favoriteGenres, setup_completed: true },
+          { onConflict: "profile_id" },
+        ),
+      );
     },
 
     async recordProgress(profileId, movie, playback) {
