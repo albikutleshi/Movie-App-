@@ -99,7 +99,7 @@ const HomeCatalog = ({ profilePreferencesAvailable, favoriteGenres, saveFavorite
       <div className="catalog-rows relative z-10">
         <MovieRow
           title="Continue Watching"
-          subtitle="Pick up where you left off with an official trailer."
+          subtitle="Pick up where you left off with a trailer."
           movies={cw.items}
           progressOf={(m) => m.progress}
         />

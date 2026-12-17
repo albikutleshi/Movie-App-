@@ -127,7 +127,7 @@ const VideoPlayer = ({ videoKey, initialPosition = 0, onProgress, onUnavailable 
         <div ref={mountRef} className="absolute inset-0" />
         {status === "loading" && (
           <div className="absolute inset-0 grid place-items-center bg-[#111] text-sm text-gray-300">
-            Loading official trailer…
+            Loading trailer…
           </div>
         )}
       </div>

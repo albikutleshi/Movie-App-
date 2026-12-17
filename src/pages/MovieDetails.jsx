@@ -103,7 +103,7 @@ const MovieDetails = ({ movieId, mediaType = "movie" }) => {
                 {isFavorite(movie.id) ? "✓ In My List" : "+ Add to My List"}
               </button>
             </div>
-            {!trailer && <p className="mt-3 text-sm text-gray-400">Video unavailable — no official trailer is listed for this {isSeries ? "series" : "movie"}.</p>}
+            {!trailer && <p className="mt-3 text-sm text-gray-400">Video unavailable — no trailer is listed for this {isSeries ? "series" : "movie"}.</p>}
             {trailer && unavailableKey === trailer.key && (
               <p role="status" className="mt-3 text-sm text-gray-300">Video unavailable — this trailer cannot be played here.</p>
             )}
@@ -115,7 +115,7 @@ const MovieDetails = ({ movieId, mediaType = "movie" }) => {
         <section ref={playerSection} className="max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-8">
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
-              <p className="catalog-eyebrow">OFFICIAL YOUTUBE TRAILER</p>
+              <p className="catalog-eyebrow">{trailer.official === true ? "OFFICIAL YOUTUBE TRAILER" : trailer.type === "Teaser" ? "YOUTUBE TEASER" : "YOUTUBE TRAILER"}</p>
               <h2 className="text-xl font-semibold mt-1">{movie.title}</h2>
             </div>
             <button className="btn nf-btn-ghost" onClick={() => setPlaying(false)}>Close trailer</button>

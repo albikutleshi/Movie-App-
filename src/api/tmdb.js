@@ -25,16 +25,18 @@ export const GENRES = [
 export const img = (path, size = "w500") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 
-export const officialTrailers = (movie) =>
-  (movie?.videos?.results ?? [])
+// Best playable YouTube videos first: official trailers, then any trailer, then teasers.
+export const officialTrailers = (movie) => {
+  const rank = (v) => (v.type === "Trailer" ? (v.official === true ? 0 : 1) : 2);
+  return (movie?.videos?.results ?? [])
     .filter(
       (video) =>
         video.site === "YouTube" &&
-        video.type === "Trailer" &&
-        video.official === true &&
+        (video.type === "Trailer" || video.type === "Teaser") &&
         /^[A-Za-z0-9_-]{11}$/.test(video.key ?? ""),
     )
-    .sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+    .sort((a, b) => rank(a) - rank(b) || (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+};
 
 // Titles an admin has hidden (loaded once after sign-in).
 let hiddenIds = new Set();
@@ -129,6 +131,19 @@ export const api = {
   async details(id, mediaType = "movie") {
     const type = mediaType === "tv" ? "tv" : "movie";
     const data = asTitle(await get(`${type}/${id}`, { append_to_response: "credits,similar,videos" }), type);
+    // TMDB returns English videos by default. Also ask for the title's own language so
+    // non-English shows (Turkish, Korean, ...) still get a trailer.
+    const hasTrailer = (data.videos?.results ?? []).some((v) => v.site === "YouTube" && v.type === "Trailer");
+    if (!hasTrailer) {
+      try {
+        const lang = data.original_language || "en";
+        const extra = await get(`${type}/${id}/videos`, { include_video_language: `${lang},en,null` });
+        const seen = new Set((data.videos?.results ?? []).map((v) => v.key));
+        data.videos = { results: [...(data.videos?.results ?? []), ...(extra.results ?? []).filter((v) => !seen.has(v.key))] };
+      } catch {
+        /* No extra videos: the page falls back to "Video unavailable". */
+      }
+    }
     if (data.similar?.results) {
       data.similar = { ...data.similar, results: data.similar.results.map((item) => asTitle(item, type)) };
     }
