@@ -109,6 +109,7 @@ export const api = {
   topRatedSeries: () => get("tv/top_rated").then((d) => results(d, "tv")),
   airingSeries: () => get("tv/on_the_air").then((d) => results(d, "tv")),
   season: (id, seasonNumber) => get(`tv/${id}/season/${seasonNumber}`),
+  seasonVideos: (id, seasonNumber) => get(`tv/${id}/season/${seasonNumber}/videos`),
   byGenre: (genreId, page = 1, sort = "popular") =>
     get("discover/movie", {
       with_genres: genreId,

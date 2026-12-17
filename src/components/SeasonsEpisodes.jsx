@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, img } from "../api/tmdb";
+import VideoPlayer from "./VideoPlayer";
 import { formatDate } from "../lib/format";
 import { useAsync } from "../hooks/useAsync";
 
@@ -8,10 +9,21 @@ const SeasonsEpisodes = ({ seriesId, seasons = [] }) => {
   const list = seasons.filter((s) => s.season_number > 0 && s.episode_count > 0);
   const [selected, setSelected] = useState(list[0]?.season_number ?? null);
   const [open, setOpen] = useState(null);
+  const [showTrailer, setShowTrailer] = useState(false);
+  const [brokenKey, setBrokenKey] = useState(null);
   const { data, loading, error } = useAsync(
     () => (selected == null ? Promise.resolve(null) : api.season(seriesId, selected)),
     `season-${seriesId}-${selected}`,
   );
+
+  const videos = useAsync(
+    () => (selected == null ? Promise.resolve(null) : api.seasonVideos(seriesId, selected)),
+    `season-videos-${seriesId}-${selected}`,
+  );
+  const trailer = (videos.data?.results ?? [])
+    .filter((v) => v.site === "YouTube" && v.type === "Trailer" && v.official === true && /^[A-Za-z0-9_-]{11}$/.test(v.key ?? ""))
+    .sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""))[0];
+  const canPlay = Boolean(trailer && brokenKey !== trailer.key);
 
   if (list.length === 0) return null;
   const episodes = data?.episodes ?? [];
@@ -19,6 +31,7 @@ const SeasonsEpisodes = ({ seriesId, seasons = [] }) => {
   const pick = (n) => {
     setSelected(n);
     setOpen(null);
+    setShowTrailer(false);
   };
 
   return (
@@ -66,6 +79,21 @@ const SeasonsEpisodes = ({ seriesId, seasons = [] }) => {
           })}
         </div>
       )}
+
+      <div className="mb-5">
+        {canPlay ? (
+          <button className="btn catalog-cta px-5" onClick={() => setShowTrailer((v) => !v)}>
+            {showTrailer ? "Close trailer" : `▶ Play Season ${selected} trailer`}
+          </button>
+        ) : (
+          !videos.loading && <p className="text-sm text-gray-500">No trailer listed for this season.</p>
+        )}
+        {showTrailer && canPlay && (
+          <div className="mt-4">
+            <VideoPlayer key={trailer.key} videoKey={trailer.key} onUnavailable={() => setBrokenKey(trailer.key)} />
+          </div>
+        )}
+      </div>
 
       {current?.overview && <p className="text-sm text-gray-300 max-w-3xl mb-5 leading-relaxed">{current.overview}</p>}
 
