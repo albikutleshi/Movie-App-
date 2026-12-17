@@ -12,6 +12,7 @@ import SearchResults from "./pages/SearchResults";
 import ComingSoon from "./pages/ComingSoon";
 import Series from "./pages/Series";
 import Person from "./pages/Person";
+import NotFound from "./pages/NotFound";
 import Profiles from "./pages/Profiles";
 import Admin from "./pages/Admin";
 import Navbar from "./components/Navbar";
@@ -84,8 +85,11 @@ function Shell({ user, onLogout, onSignUp }) {
         </Centered>
       );
       break;
-    default:
+    case "home":
       page = <Home />;
+      break;
+    default:
+      page = <NotFound />;
   }
 
   return (

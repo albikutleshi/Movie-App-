@@ -10,6 +10,9 @@ A Netflix-inspired streaming platform **frontend with a real Supabase backend**:
 - One-time, skippable profile-specific genre setup (editable later) and a personalized **For You** row combining TMDB genre discovery with movies from My List
 - Protected admin dashboard: user stats, recent registrations, user management (roles, suspend), movie management (feature / hide titles)
 - TMDB-powered home carousels, movie details, categories, smart search (title / actor / genre), Coming Soon with reminders
+- **Series:** a Series page (Top 10, trending, popular, top rated, airing now), series detail pages with a Netflix-style season picker and episode list, and a trailer button per season
+- **Where to watch:** legal streaming, rent and buy options per title (TMDB watch-provider data, powered by JustWatch)
+- **Actor pages:** photo, biography and full filmography, opened from the cast list
 - **Guest mode:** "Continue as Guest" on the sign-in page lets anyone browse, search and keep a temporary My List without an account. Guest data lives only in that browser's localStorage (not synced, erased if browser data is cleared). Guests never contact Supabase, so RLS is never bypassed and no fake accounts are created. Admin-hidden/featured titles don't apply to guests (they need a signed-in session to read them).
 - **Demo mode:** if no Supabase credentials are configured, everything still runs using browser storage (clearly labelled, *not secure*, admin disabled)
 
@@ -91,7 +94,8 @@ It checks cross-user isolation, anonymous access, privilege escalation attempts,
 - `src/services/` – `supabaseBackend.js` / `localBackend.js` (same interface), `adminApi.js`, `watchHistory.js`
 - `src/state/` – app state with optimistic updates that sync to the backend
 - `src/api/tmdb.js` – all TMDB access
-- `src/pages/`, `src/components/`, `src/lib/router.js`
+- `src/pages/`, `src/components/`, `src/lib/router.js` (hash router: `#/series`, `#/tv/:id`, `#/movie/:id`, `#/person/:id`, `#/search?q=`, ...)
+- `src/components/SeasonsEpisodes.jsx`, `WhereToWatch.jsx`, `Top10Row.jsx`, `ErrorBoundary.jsx`
 
 ## Preparing for streaming
-The app requests TMDB's official YouTube trailer records and only enables playback for records marked official and typed as a trailer. The embedded player records its real playback position and duration to the active profile's `watch_history` row; signed-in users sync through Supabase, while demo/guest history stays in browser storage. `continue_watching` excludes entries without an approved YouTube source and real progress. Profile-specific favorite genres power the For You row alongside recommendations from My List. No full-film sources are configured or inferred.
+The app requests TMDB's YouTube video records (also in the title's original language) and plays the best trailer: an official trailer first, then any trailer, then a teaser. The player labels which one it is. The embedded player records its real playback position and duration to the active profile's `watch_history` row; signed-in users sync through Supabase, while demo/guest history stays in browser storage. `continue_watching` excludes entries without an approved YouTube source and real progress. Profile-specific favorite genres power the For You row alongside recommendations from My List. No full-film sources are configured or inferred.
