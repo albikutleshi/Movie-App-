@@ -67,6 +67,7 @@ const Navbar = ({ route, user, onLogout, onSignUp }) => {
   const links = (
     <>
       {link("/", "Home", page === "home")}
+      {link("/series", "Series", page === "series")}
       <div className="relative">
         <button
           onClick={() => setCatOpen(!catOpen)}
@@ -132,13 +133,13 @@ const Navbar = ({ route, user, onLogout, onSignUp }) => {
                   <li key={`${s.media_type}${s.id}`}>
                     <button
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => (s.media_type === "movie" ? go(`/movie/${s.id}`) : search(s.name))}
+                      onClick={() => (s.media_type === "person" ? search(s.name) : go(`/${s.media_type === "tv" ? "tv" : "movie"}/${s.id}`))}
                       className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-white/10"
                     >
                       <img src={img(s.poster_path || s.profile_path, "w92")} alt="" className="w-8 h-12 object-cover rounded" />
                       <span className="text-sm">
                         {s.title || s.name}
-                        <span className="block text-xs text-gray-400">{s.media_type === "movie" ? "Movie" : "Actor"}</span>
+                        <span className="block text-xs text-gray-400">{s.media_type === "tv" ? "Series" : s.media_type === "movie" ? "Movie" : "Actor"}</span>
                       </span>
                     </button>
                   </li>

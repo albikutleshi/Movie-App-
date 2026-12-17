@@ -220,6 +220,24 @@ html, body {
   margin-top: -3.5rem;
 }
 
+.catalog-split {
+  margin: 2.75rem 0 1.25rem;
+  padding: 2.25rem 0 1.75rem;
+  background:
+    linear-gradient(90deg, rgba(227, 173, 105, .18), transparent 46%),
+    linear-gradient(180deg, rgba(255, 255, 255, .045), transparent);
+  border-top: 1px solid rgba(227, 173, 105, .4);
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+
+.catalog-band-kicker {
+  color: var(--catalog-gold);
+  letter-spacing: .28em;
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
 .nf-arrow {
   position: absolute;
   top: 0;

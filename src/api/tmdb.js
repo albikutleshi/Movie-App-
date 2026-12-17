@@ -42,8 +42,46 @@ export const setHiddenIds = (ids) => {
   hiddenIds = new Set(ids);
 };
 
-const withPoster = (list = []) => list.filter((m) => m.poster_path && !hiddenIds.has(m.id));
-const results = (d) => withPoster(d.results);
+export const mediaTypeOf = (item) => (item?.media_type === "tv" ? "tv" : "movie");
+
+const MEDIA_KEY = "movieflix_media_types";
+
+export const rememberMediaType = (id, type) => {
+  try {
+    const map = JSON.parse(localStorage.getItem(MEDIA_KEY) || "{}");
+    map[String(id)] = mediaTypeOf({ media_type: type });
+    localStorage.setItem(MEDIA_KEY, JSON.stringify(map));
+  } catch {
+    /* The title still works in this session if storage is blocked. */
+  }
+};
+
+export const applyRememberedTypes = (items = []) => {
+  let map = {};
+  try {
+    map = JSON.parse(localStorage.getItem(MEDIA_KEY) || "{}");
+  } catch {
+    map = {};
+  }
+  return items.map((item) => asTitle(item, item.media_type === "tv" || map[String(item.id)] === "tv" ? "tv" : item.media_type));
+};
+
+// Movies use title/release_date. Series use name/first_air_date. One shape for the UI.
+export const asTitle = (item, mediaType = item?.media_type || "movie") => {
+  if (!item) return item;
+  const type = mediaType === "tv" ? "tv" : "movie";
+  return {
+    ...item,
+    media_type: type,
+    title: item.title || item.name || "Untitled",
+    release_date: item.release_date || item.first_air_date || "",
+    runtime: type === "tv" ? item.episode_run_time?.[0] || item.last_episode_to_air?.runtime || item.runtime || 0 : item.runtime,
+  };
+};
+
+const withPoster = (list = [], mediaType) =>
+  list.filter((m) => m.poster_path && !hiddenIds.has(m.id)).map((m) => asTitle(m, mediaType || m.media_type));
+const results = (d, mediaType) => withPoster(d.results, mediaType);
 
 export const SORTS = {
   popular: "popularity.desc",
@@ -65,7 +103,12 @@ export const api = {
       .filter((m) => m.release_date >= today && !seen.has(m.id) && seen.add(m.id))
       .sort((a, b) => a.release_date.localeCompare(b.release_date));
   },
-  recommendations: (id) => get(`movie/${id}/recommendations`).then(results),
+  recommendations: (id) => get(`movie/${id}/recommendations`).then((d) => results(d, "movie")),
+  trendingSeries: () => get("trending/tv/week").then((d) => results(d, "tv")),
+  popularSeries: (page = 1) => get("tv/popular", { page }).then((d) => results(d, "tv")),
+  topRatedSeries: () => get("tv/top_rated").then((d) => results(d, "tv")),
+  airingSeries: () => get("tv/on_the_air").then((d) => results(d, "tv")),
+  season: (id, seasonNumber) => get(`tv/${id}/season/${seasonNumber}`),
   byGenre: (genreId, page = 1, sort = "popular") =>
     get("discover/movie", {
       with_genres: genreId,
@@ -82,22 +125,31 @@ export const api = {
       sort_by: SORTS.popular,
     }).then(results);
   },
-  details: (id) => get(`movie/${id}`, { append_to_response: "credits,similar,videos" }),
+  async details(id, mediaType = "movie") {
+    const type = mediaType === "tv" ? "tv" : "movie";
+    const data = asTitle(await get(`${type}/${id}`, { append_to_response: "credits,similar,videos" }), type);
+    if (data.similar?.results) {
+      data.similar = { ...data.similar, results: data.similar.results.map((item) => asTitle(item, type)) };
+    }
+    return data;
+  },
 
   // Suggestions for the navbar search box: movies and people.
   async suggest(q) {
     const d = await get("search/multi", { query: q });
     return d.results
-      .filter((r) => (r.media_type === "movie" && r.poster_path) || (r.media_type === "person" && r.profile_path))
-      .slice(0, 6);
+      .filter((r) => ((r.media_type === "movie" || r.media_type === "tv") && r.poster_path) || (r.media_type === "person" && r.profile_path))
+      .slice(0, 6)
+      .map((r) => (r.media_type === "person" ? r : asTitle(r, r.media_type)));
   },
 
   // Smart search: titles, actors and genre names.
   async smartSearch(q, page = 1) {
     const needle = q.trim().toLowerCase();
     const genre = GENRES.find((g) => g.name.toLowerCase() === needle || g.key === needle);
-    const [titles, people, genreRes] = await Promise.all([
+    const [titles, series, people, genreRes] = await Promise.all([
       get("search/movie", { query: q, page }),
+      get("search/tv", { query: q, page }),
       get("search/person", { query: q }),
       genre ? api.byGenre(genre.id) : Promise.resolve(null),
     ]);
@@ -108,11 +160,14 @@ export const api = {
         id: p.id,
         name: p.name,
         profile_path: p.profile_path,
-        movies: p.known_for.filter((m) => m.media_type === "movie" && m.poster_path),
+        movies: (p.known_for ?? [])
+          .filter((m) => (m.media_type === "movie" || m.media_type === "tv") && m.poster_path)
+          .map((m) => asTitle(m, m.media_type)),
       }))
       .filter((a) => a.movies.length > 0);
     return {
-      titles: { results: results(titles), totalPages: Math.min(titles.total_pages, 500) },
+      titles: { results: results(titles, "movie"), totalPages: Math.min(titles.total_pages, 500) },
+      series: { results: results(series, "tv"), totalPages: Math.min(series.total_pages, 500) },
       actors,
       genre: genre ? { ...genre, results: genreRes.results } : null,
     };

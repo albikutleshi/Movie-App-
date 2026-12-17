@@ -7,10 +7,12 @@ import { useAppState } from "../state/useAppState";
 import ErrorMessage from "../components/ErrorMessage";
 import MovieRow from "../components/MovieRow";
 import VideoPlayer from "../components/VideoPlayer";
+import SeasonsEpisodes from "../components/SeasonsEpisodes";
 
-const MovieDetails = ({ movieId }) => {
+const MovieDetails = ({ movieId, mediaType = "movie" }) => {
   const { isFavorite, toggleFavorite, history, recordProgress } = useAppState();
-  const { data: movie, loading, error } = useAsync(() => api.details(movieId), movieId);
+  const isSeries = mediaType === "tv";
+  const { data: movie, loading, error } = useAsync(() => api.details(movieId, mediaType), `${mediaType}-${movieId}`);
   const [playing, setPlaying] = useState(false);
   const [startPosition, setStartPosition] = useState(0);
   const [unavailableKey, setUnavailableKey] = useState(null);
@@ -32,10 +34,11 @@ const MovieDetails = ({ movieId }) => {
   }, [playing]);
 
   if (loading) return <div className="pt-28 px-5 sm:px-10"><div className="h-[60vh] rounded-2xl nf-shimmer" /></div>;
-  if (error || !movie) return <div className="pt-28 px-5 sm:px-10"><ErrorMessage message="Failed to load this movie." /></div>;
+  if (error || !movie) return <div className="pt-28 px-5 sm:px-10"><ErrorMessage message={isSeries ? "Failed to load this series." : "Failed to load this movie."} /></div>;
 
   const cast = movie.credits?.cast?.slice(0, 12) ?? [];
   const director = movie.credits?.crew?.find((person) => person.job === "Director");
+  const creators = movie.created_by ?? [];
   const similar = (movie.similar?.results ?? []).filter((item) => item.poster_path);
   const backdrop = img(movie.backdrop_path, "original");
   const resume = initialPosition > 0;
@@ -61,14 +64,15 @@ const MovieDetails = ({ movieId }) => {
             )}
           </div>
           <div className="max-w-3xl">
-            <p className="catalog-eyebrow mb-3">MOVIE DETAILS</p>
+            <p className="catalog-eyebrow mb-3">{isSeries ? "SERIES DETAILS" : "MOVIE DETAILS"}</p>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">{movie.title}</h1>
             {movie.tagline && <p className="italic text-gray-300 mt-3">{movie.tagline}</p>}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-5 mb-4 text-gray-200">
               <span className="text-amber-300 font-bold">★ {movie.vote_average ? movie.vote_average.toFixed(1) : "N/A"}</span>
               <span>{year(movie.release_date) || "Release date unknown"}</span>
-              {movie.runtime > 0 && <span>{runtime(movie.runtime)}</span>}
-              <span className="border border-white/30 px-2 py-0.5 rounded text-xs">{movie.status || "Movie"}</span>
+              {movie.runtime > 0 && <span>{isSeries ? `${movie.runtime}m / episode` : runtime(movie.runtime)}</span>}
+              {isSeries && movie.number_of_seasons > 0 && <span>{movie.number_of_seasons} seasons</span>}
+              <span className="border border-white/30 px-2 py-0.5 rounded text-xs">{movie.status || (isSeries ? "Series" : "Movie")}</span>
             </div>
             <div className="flex flex-wrap gap-2 mb-5">
               {(movie.genres ?? []).map((genre) => {
@@ -99,7 +103,7 @@ const MovieDetails = ({ movieId }) => {
                 {isFavorite(movie.id) ? "✓ In My List" : "+ Add to My List"}
               </button>
             </div>
-            {!trailer && <p className="mt-3 text-sm text-gray-400">Video unavailable — no official trailer is listed for this movie.</p>}
+            {!trailer && <p className="mt-3 text-sm text-gray-400">Video unavailable — no official trailer is listed for this {isSeries ? "series" : "movie"}.</p>}
             {trailer && unavailableKey === trailer.key && (
               <p role="status" className="mt-3 text-sm text-gray-300">Video unavailable — this trailer cannot be played here.</p>
             )}
@@ -126,16 +130,20 @@ const MovieDetails = ({ movieId }) => {
       )}
 
       <section className="max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-8">
-        <h2 className="text-2xl font-bold mb-4">About the film</h2>
+        <h2 className="text-2xl font-bold mb-4">{isSeries ? "About the series" : "About the film"}</h2>
         <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-4 text-sm">
-          <div><dt className="text-gray-500">Release date</dt><dd className="mt-1">{formatDate(movie.release_date)}</dd></div>
-          {director && <div><dt className="text-gray-500">Director</dt><dd className="mt-1">{director.name}</dd></div>}
+          <div><dt className="text-gray-500">{isSeries ? "First aired" : "Release date"}</dt><dd className="mt-1">{formatDate(movie.release_date)}</dd></div>
+          {isSeries && movie.number_of_episodes > 0 && <div><dt className="text-gray-500">Episodes</dt><dd className="mt-1">{movie.number_of_episodes}</dd></div>}
+          {!isSeries && director && <div><dt className="text-gray-500">Director</dt><dd className="mt-1">{director.name}</dd></div>}
+          {isSeries && creators.length > 0 && <div><dt className="text-gray-500">Created by</dt><dd className="mt-1">{creators.map((person) => person.name).join(", ")}</dd></div>}
           <div><dt className="text-gray-500">Status</dt><dd className="mt-1">{movie.status || "—"}</dd></div>
           {movie.production_countries?.length > 0 && (
             <div><dt className="text-gray-500">Country</dt><dd className="mt-1">{movie.production_countries.map((country) => country.name).join(", ")}</dd></div>
           )}
         </dl>
       </section>
+
+      {isSeries && <SeasonsEpisodes key={movie.id} seriesId={movie.id} seasons={movie.seasons} />}
 
       {cast.length > 0 && (
         <section className="max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-8">
@@ -161,7 +169,7 @@ const MovieDetails = ({ movieId }) => {
       )}
 
       <div className="pt-8">
-        <MovieRow title="More like this" movies={similar} />
+        <MovieRow title={isSeries ? "More series like this" : "More like this"} movies={similar} />
       </div>
     </main>
   );

@@ -52,18 +52,23 @@ const HomeCatalog = ({ profilePreferencesAvailable, favoriteGenres, saveFavorite
   const topRated = useAsync(api.topRated, "top");
   const recent = useAsync(api.nowPlaying, "recent");
   const upcoming = useAsync(api.upcoming, "upcoming");
+  const trendingSeries = useAsync(api.trendingSeries, "trending-series");
+  const popularSeries = useAsync(() => api.popularSeries(1), "popular-series");
+  const topRatedSeries = useAsync(api.topRatedSeries, "top-series");
+  const airingSeries = useAsync(api.airingSeries, "airing-series");
 
-  // Recommendations are seeded from the latest titles in My List.
-  const seeds = favorites.slice(-3).map((f) => f.id);
+  // Recommendations stay on movies. A series id is not a movie id.
+  const movieFavorites = favorites.filter((item) => item.media_type !== "tv");
+  const seeds = movieFavorites.slice(-3).map((f) => f.id);
   const recommended = useAsync(async () => {
     if (seeds.length === 0) return { items: (await api.popular(2)).slice(0, 18), seeded: false };
     const lists = await Promise.all(seeds.map(api.recommendations));
-    const owned = new Set(favorites.map((f) => f.id));
+    const owned = new Set(movieFavorites.map((f) => f.id));
     const seen = new Set();
     const items = lists
       .flat()
       .filter((m) => !owned.has(m.id) && !seen.has(m.id) && seen.add(m.id));
-    return { items, seeded: true, from: favorites[favorites.length - 1].title };
+    return { items, seeded: true, from: movieFavorites[movieFavorites.length - 1].title };
   }, seeds.join(","));
   const genreMatches = useAsync(
     () => api.byGenres(favoriteGenres),
@@ -177,9 +182,24 @@ const HomeCatalog = ({ profilePreferencesAvailable, favoriteGenres, saveFavorite
           )}
         </MovieRow>
         <MovieRow title="Coming Soon" movies={upcoming.data} loading={upcoming.loading} />
+        <CatalogBand />
+        <MovieRow title="Trending Series" subtitle="What people are watching this week" movies={trendingSeries.data} loading={trendingSeries.loading} />
+        <MovieRow title="Popular Series" movies={popularSeries.data} loading={popularSeries.loading} />
+        <MovieRow title="Top Rated Series" movies={topRatedSeries.data} loading={topRatedSeries.loading} />
+        <MovieRow title="Airing Now" subtitle="Shows currently on the air" movies={airingSeries.data} loading={airingSeries.loading} />
       </div>
     </main>
   );
 };
+
+const CatalogBand = () => (
+  <section className="catalog-split" aria-label="TV shows">
+    <div className="max-w-7xl mx-auto px-5 sm:px-10 lg:px-16">
+      <p className="catalog-band-kicker">TV Shows</p>
+      <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight mt-1">Series</h2>
+      <p className="text-sm text-gray-300 mt-2 max-w-xl">A separate shelf from the films above: trending, popular, top rated, and airing now.</p>
+    </div>
+  </section>
+);
 
 export default Home;

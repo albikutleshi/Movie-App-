@@ -9,7 +9,9 @@ const MovieCard = ({ movie, compact = false, progress, badge }) => {
   const { isFavorite, toggleFavorite } = useAppState();
   const fav = isFavorite(movie.id);
   const poster = img(movie.poster_path);
-  const open = () => navigate(`/movie/${movie.id}`);
+  const isSeries = movie.media_type === "tv";
+  const open = () => navigate(`/${isSeries ? "tv" : "movie"}/${movie.id}`);
+  const label = badge ?? (isSeries ? "SERIES" : null);
 
   return (
     <div
@@ -30,9 +32,9 @@ const MovieCard = ({ movie, compact = false, progress, badge }) => {
           </div>
         )}
       </button>
-      {badge && (
+      {label && (
         <span className="absolute top-2 left-2 text-[10px] font-bold tracking-wider bg-[#e3ad69] text-[#17120d] px-2 py-0.5 rounded-full">
-          {badge}
+          {label}
         </span>
       )}
       <div className="catalog-card-info p-3 sm:p-4">

@@ -15,7 +15,7 @@ const SearchResults = ({ query }) => {
   return (
     <main className="pt-28 px-4 sm:px-12 pb-16 min-h-screen text-left">
       <h1 className="text-3xl font-bold mb-1">Results for “{query}”</h1>
-      <p className="text-gray-400 mb-6">Searching titles, actors and genres</p>
+      <p className="text-gray-400 mb-6">Searching movies, series, actors and genres</p>
       {error && <ErrorMessage message="Search failed. Please try again." />}
       {loading && <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4">{Array.from({ length: 10 }, (_, i) => <div key={i} className="h-80 rounded-md nf-shimmer" />)}</div>}
       {data && !loading && (
@@ -39,9 +39,15 @@ const SearchResults = ({ query }) => {
               </MovieRow>
             </section>
           ))}
+          {data.series?.results.length > 0 && (
+            <section className="mb-12">
+              <h2 className="text-xl font-bold mb-4">Series</h2>
+              <MovieGrid movies={data.series.results} />
+            </section>
+          )}
           {data.titles.results.length > 0 && (
             <section>
-              <h2 className="text-xl font-bold mb-4">Titles</h2>
+              <h2 className="text-xl font-bold mb-4">Movies</h2>
               <MovieGrid movies={data.titles.results} />
               {data.titles.totalPages > 1 && (
                 <div className="mt-8 flex justify-center">
@@ -50,7 +56,7 @@ const SearchResults = ({ query }) => {
               )}
             </section>
           )}
-          {!data.genre && data.actors.length === 0 && data.titles.results.length === 0 && (
+          {!data.genre && data.actors.length === 0 && data.titles.results.length === 0 && data.series?.results.length === 0 && (
             <div className="text-center py-24">
               <p className="text-xl mb-2">No results found</p>
               <p className="text-gray-400">Try a different title, actor, or genre like “Comedy”.</p>

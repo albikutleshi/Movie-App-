@@ -10,6 +10,7 @@ import MyList from "./pages/MyList";
 import Category from "./pages/Category";
 import SearchResults from "./pages/SearchResults";
 import ComingSoon from "./pages/ComingSoon";
+import Series from "./pages/Series";
 import Profiles from "./pages/Profiles";
 import Admin from "./pages/Admin";
 import Navbar from "./components/Navbar";
@@ -49,6 +50,9 @@ function Shell({ user, onLogout, onSignUp }) {
     case "movie":
       page = <MovieDetails key={id} movieId={id} />;
       break;
+    case "tv":
+      page = <MovieDetails key={`tv-${id}`} movieId={id} mediaType="tv" />;
+      break;
     case "category":
       page = <Category categoryKey={id} />;
       break;
@@ -60,6 +64,9 @@ function Shell({ user, onLogout, onSignUp }) {
       break;
     case "coming-soon":
       page = <ComingSoon />;
+      break;
+    case "series":
+      page = <Series />;
       break;
     case "admin":
       // UI guard only; the database independently rejects non-admins.

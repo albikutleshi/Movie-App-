@@ -1,5 +1,5 @@
 // Tiny hash router (no dependency). Routes:
-//   #/  #/movie/:id  #/category/:key  #/search?q=  #/list  #/coming-soon  #/profiles
+//   #/  #/series  #/movie/:id  #/tv/:id  #/category/:key  #/search?q=  #/list  #/coming-soon  #/profiles
 import { useEffect, useState } from "react";
 
 const parse = () => {

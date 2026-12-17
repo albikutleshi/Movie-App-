@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppStateContext } from "./context";
 import Toast from "../components/Toast";
 import Spinner from "../components/Spinner";
-import { GENRES, setHiddenIds } from "../api/tmdb";
+import { GENRES, applyRememberedTypes, rememberMediaType, setHiddenIds } from "../api/tmdb";
 import { createBackend } from "../services/backend";
 
 const MAX_PROFILES = 5;
@@ -37,7 +37,7 @@ export function AppStateProvider({ user, children }) {
         const d = await backend.load();
         if (cancelled) return;
         setHiddenIds(d.catalog.hidden);
-        setFavorites(d.favorites);
+        setFavorites(applyRememberedTypes(d.favorites));
         setReminders(d.reminders);
         setProfiles(d.profiles);
         setActiveId(d.activeProfileId);
@@ -116,6 +116,7 @@ export function AppStateProvider({ user, children }) {
         } else {
           const fav = {
             id: movie.id,
+            media_type: movie.media_type === "tv" ? "tv" : "movie",
             title: movie.title,
             poster_path: movie.poster_path,
             backdrop_path: movie.backdrop_path,
@@ -123,6 +124,7 @@ export function AppStateProvider({ user, children }) {
             overview: movie.overview,
             vote_average: movie.vote_average,
           };
+          rememberMediaType(movie.id, fav.media_type);
           setFavorites((l) => [...l, fav]);
           persist(() => backend.addFavorite(fav), () => setFavorites((l) => l.filter((f) => f.id !== fav.id)));
         }
