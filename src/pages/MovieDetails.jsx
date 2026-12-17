@@ -8,6 +8,7 @@ import ErrorMessage from "../components/ErrorMessage";
 import MovieRow from "../components/MovieRow";
 import VideoPlayer from "../components/VideoPlayer";
 import SeasonsEpisodes from "../components/SeasonsEpisodes";
+import WhereToWatch from "../components/WhereToWatch";
 
 const MovieDetails = ({ movieId, mediaType = "movie" }) => {
   const { isFavorite, toggleFavorite, history, recordProgress } = useAppState();
@@ -143,7 +144,9 @@ const MovieDetails = ({ movieId, mediaType = "movie" }) => {
         </dl>
       </section>
 
-      {isSeries && <SeasonsEpisodes key={movie.id} seriesId={movie.id} seasons={movie.seasons} />}
+      {isSeries && <SeasonsEpisodes key={movie.id} seriesId={movie.id} seasons={movie.seasons} fallbackTrailer={trailer} />}
+
+      <WhereToWatch key={`${mediaType}-${movie.id}`} id={movie.id} mediaType={mediaType} />
 
       {cast.length > 0 && (
         <section className="max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-8">
@@ -152,7 +155,7 @@ const MovieDetails = ({ movieId, mediaType = "movie" }) => {
             {cast.map((person) => (
               <button
                 key={person.id}
-                onClick={() => navigate(`/search?q=${encodeURIComponent(person.name)}`)}
+                onClick={() => navigate(`/person/${person.id}`)}
                 className="shrink-0 w-24 sm:w-28 text-center group"
               >
                 {person.profile_path ? (

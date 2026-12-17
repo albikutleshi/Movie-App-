@@ -5,7 +5,7 @@ import { formatDate } from "../lib/format";
 import { useAsync } from "../hooks/useAsync";
 
 // Netflix/Prime-style episode browser: season tabs + a numbered episode list.
-const SeasonsEpisodes = ({ seriesId, seasons = [] }) => {
+const SeasonsEpisodes = ({ seriesId, seasons = [], fallbackTrailer = null }) => {
   const list = seasons.filter((s) => s.season_number > 0 && s.episode_count > 0);
   const [selected, setSelected] = useState(list[0]?.season_number ?? null);
   const [open, setOpen] = useState(null);
@@ -20,9 +20,11 @@ const SeasonsEpisodes = ({ seriesId, seasons = [] }) => {
     () => (selected == null ? Promise.resolve(null) : api.seasonVideos(seriesId, selected)),
     `season-videos-${seriesId}-${selected}`,
   );
-  const trailer = (videos.data?.results ?? [])
+  const ownTrailer = (videos.data?.results ?? [])
     .filter((v) => v.site === "YouTube" && v.type === "Trailer" && v.official === true && /^[A-Za-z0-9_-]{11}$/.test(v.key ?? ""))
     .sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""))[0];
+  const trailer = ownTrailer ?? fallbackTrailer;
+  const isFallback = !ownTrailer && Boolean(fallbackTrailer);
   const canPlay = Boolean(trailer && brokenKey !== trailer.key);
 
   if (list.length === 0) return null;
@@ -83,7 +85,7 @@ const SeasonsEpisodes = ({ seriesId, seasons = [] }) => {
       <div className="mb-5">
         {canPlay ? (
           <button className="btn catalog-cta px-5" onClick={() => setShowTrailer((v) => !v)}>
-            {showTrailer ? "Close trailer" : `▶ Play Season ${selected} trailer`}
+            {showTrailer ? "Close trailer" : isFallback ? "▶ Play series trailer" : `▶ Play Season ${selected} trailer`}
           </button>
         ) : (
           !videos.loading && <p className="text-sm text-gray-500">No trailer listed for this season.</p>
@@ -123,13 +125,11 @@ const SeasonsEpisodes = ({ seriesId, seasons = [] }) => {
                     <div className="w-28 sm:w-52 aspect-video rounded-lg bg-[#20252a] shrink-0 grid place-items-center text-gray-600" aria-hidden="true">▶</div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="font-semibold leading-snug truncate">{ep.name}</h3>
-                      <span className="text-xs text-gray-400 shrink-0">{ep.runtime ? `${ep.runtime}m` : ""}</span>
-                    </div>
+                    <h3 className="font-semibold leading-snug line-clamp-2">{ep.name}</h3>
                     <p className="text-xs text-gray-500 mt-1">
                       {ep.air_date ? formatDate(ep.air_date) : "Date TBA"}
-                      {ep.vote_average > 0 ? ` · ★ ${ep.vote_average.toFixed(1)}` : ""}
+                      {ep.runtime ? ` · ${ep.runtime}m` : ""}
+                      {ep.vote_average > 0 && <span className="whitespace-nowrap"> · ★ {ep.vote_average.toFixed(1)}</span>}
                     </p>
                     {ep.overview && (
                       <p className={`text-sm text-gray-300 mt-2 leading-relaxed ${expanded ? "" : "line-clamp-2"}`}>{ep.overview}</p>

@@ -11,6 +11,7 @@ import Category from "./pages/Category";
 import SearchResults from "./pages/SearchResults";
 import ComingSoon from "./pages/ComingSoon";
 import Series from "./pages/Series";
+import Person from "./pages/Person";
 import Profiles from "./pages/Profiles";
 import Admin from "./pages/Admin";
 import Navbar from "./components/Navbar";
@@ -64,6 +65,9 @@ function Shell({ user, onLogout, onSignUp }) {
       break;
     case "coming-soon":
       page = <ComingSoon />;
+      break;
+    case "person":
+      page = <Person key={id} personId={id} />;
       break;
     case "series":
       page = <Series />;

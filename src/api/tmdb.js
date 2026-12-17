@@ -112,6 +112,26 @@ export const api = {
   airingSeries: () => get("tv/on_the_air").then((d) => results(d, "tv")),
   season: (id, seasonNumber) => get(`tv/${id}/season/${seasonNumber}`),
   seasonVideos: (id, seasonNumber) => get(`tv/${id}/season/${seasonNumber}/videos`),
+  async watchProviders(id, mediaType = "movie") {
+    const type = mediaType === "tv" ? "tv" : "movie";
+    const d = await get(`${type}/${id}/watch/providers`);
+    const all = d.results ?? {};
+    for (const region of ["AL", "XK", "US"]) {
+      const r = all[region];
+      if (r && (r.flatrate?.length || r.rent?.length || r.buy?.length)) return { region, ...r };
+    }
+    return null;
+  },
+  async person(id) {
+    const d = await get(`person/${id}`, { append_to_response: "combined_credits" });
+    const seen = new Set();
+    const credits = (d.combined_credits?.cast ?? [])
+      .filter((c) => (c.media_type === "movie" || c.media_type === "tv") && c.poster_path && !hiddenIds.has(c.id))
+      .filter((c) => !seen.has(`${c.media_type}-${c.id}`) && seen.add(`${c.media_type}-${c.id}`))
+      .sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0))
+      .map((c) => asTitle(c, c.media_type));
+    return { ...d, credits };
+  },
   byGenre: (genreId, page = 1, sort = "popular") =>
     get("discover/movie", {
       with_genres: genreId,

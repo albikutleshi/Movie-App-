@@ -4,6 +4,7 @@ import { year } from "../lib/format";
 import { useAsync } from "../hooks/useAsync";
 import { useAppState } from "../state/useAppState";
 import MovieRow from "../components/MovieRow";
+import Top10Row from "../components/Top10Row";
 
 const Series = () => {
   const { isFavorite, toggleFavorite } = useAppState();
@@ -47,6 +48,7 @@ const Series = () => {
         </div>
       </header>
       <div className="catalog-rows relative z-10">
+        <Top10Row title="Top 10 Series This Week" subtitle="Ranked by what people watch right now" movies={trending.data} loading={trending.loading} />
         <MovieRow title="Trending Series" subtitle="What people are watching this week" movies={trending.data} loading={trending.loading} />
         <MovieRow title="Popular Series" movies={popular.data} loading={popular.loading} />
         <MovieRow title="Top Rated Series" movies={topRated.data} loading={topRated.loading} />
