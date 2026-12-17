@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, img } from "../api/tmdb";
 import VideoPlayer from "./VideoPlayer";
 import { formatDate } from "../lib/format";
 import { useAsync } from "../hooks/useAsync";
+
+const shortDate = (d) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
 // Netflix/Prime-style episode browser: season tabs + a numbered episode list.
 const SeasonsEpisodes = ({ seriesId, seasons = [], fallbackTrailer = null }) => {
@@ -10,6 +12,9 @@ const SeasonsEpisodes = ({ seriesId, seasons = [], fallbackTrailer = null }) => 
   const [selected, setSelected] = useState(list[0]?.season_number ?? null);
   const [open, setOpen] = useState(null);
   const [showTrailer, setShowTrailer] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [atEnd, setAtEnd] = useState(false);
+  const scroller = useRef(null);
   const [brokenKey, setBrokenKey] = useState(null);
   const { data, loading, error } = useAsync(
     () => (selected == null ? Promise.resolve(null) : api.season(seriesId, selected)),
@@ -29,11 +34,19 @@ const SeasonsEpisodes = ({ seriesId, seasons = [], fallbackTrailer = null }) => 
 
   if (list.length === 0) return null;
   const episodes = data?.episodes ?? [];
+  const scrollable = episodes.length > 5;
   const current = list.find((s) => s.season_number === selected);
   const pick = (n) => {
     setSelected(n);
     setOpen(null);
     setShowTrailer(false);
+    setExpanded(false);
+    setAtEnd(false);
+    scroller.current?.scrollTo({ top: 0 });
+  };
+  const onScroll = (e) => {
+    const el = e.currentTarget;
+    setAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 8);
   };
 
   return (
@@ -107,8 +120,16 @@ const SeasonsEpisodes = ({ seriesId, seasons = [], fallbackTrailer = null }) => 
       {error && <p role="alert" className="text-sm text-red-300">Could not load this season.</p>}
       {!loading && !error && episodes.length === 0 && <p className="text-sm text-gray-400">No episodes listed yet.</p>}
 
-      {!loading && !error && (
-        <ol className="divide-y divide-white/10 border-y border-white/10">
+      {!loading && !error && episodes.length > 0 && (
+        <div className="relative rounded-2xl border border-white/10 bg-white/[0.02]">
+          <div
+            ref={scroller}
+            onScroll={onScroll}
+            tabIndex={0}
+            aria-label={`${current?.name || "Season"} episodes`}
+            className={`eps-scroll rounded-2xl ${scrollable && !expanded ? "max-h-[32rem] sm:max-h-[41rem] overflow-y-auto" : ""}`}
+          >
+        <ol className="divide-y divide-white/10">
           {episodes.map((ep) => {
             const expanded = open === ep.id;
             return (
@@ -116,23 +137,23 @@ const SeasonsEpisodes = ({ seriesId, seasons = [], fallbackTrailer = null }) => 
                 <button
                   onClick={() => setOpen(expanded ? null : ep.id)}
                   aria-expanded={expanded}
-                  className="w-full flex items-center gap-4 sm:gap-6 py-4 px-2 sm:px-4 text-left rounded-lg hover:bg-white/5 transition-colors"
+                  className="w-full flex items-center gap-3 sm:gap-6 py-3 sm:py-4 px-2 sm:px-4 text-left rounded-lg hover:bg-white/5 transition-colors"
                 >
-                  <span className="w-6 sm:w-10 text-center text-xl sm:text-3xl font-light text-gray-400 shrink-0">{ep.episode_number}</span>
+                  <span className="w-5 sm:w-10 text-center text-base sm:text-3xl font-light text-gray-400 shrink-0">{ep.episode_number}</span>
                   {img(ep.still_path, "w300") ? (
-                    <img src={img(ep.still_path, "w300")} alt="" loading="lazy" className="w-28 sm:w-52 aspect-video object-cover rounded-lg shrink-0 ring-1 ring-white/10" />
+                    <img src={img(ep.still_path, "w300")} alt="" loading="lazy" className="w-24 sm:w-44 aspect-video object-cover rounded-lg shrink-0 ring-1 ring-white/10" />
                   ) : (
-                    <div className="w-28 sm:w-52 aspect-video rounded-lg bg-[#20252a] shrink-0 grid place-items-center text-gray-600" aria-hidden="true">▶</div>
+                    <div className="w-24 sm:w-44 aspect-video rounded-lg bg-[#20252a] shrink-0 grid place-items-center text-gray-600" aria-hidden="true">▶</div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold leading-snug line-clamp-2">{ep.name}</h3>
+                    <h3 className="text-sm sm:text-base font-semibold leading-snug line-clamp-2">{ep.name}</h3>
                     <p className="text-xs text-gray-500 mt-1">
-                      {ep.air_date ? formatDate(ep.air_date) : "Date TBA"}
+                      {ep.air_date ? <><span className="sm:hidden">{shortDate(ep.air_date)}</span><span className="hidden sm:inline">{formatDate(ep.air_date)}</span></> : "Date TBA"}
                       {ep.runtime ? ` · ${ep.runtime}m` : ""}
                       {ep.vote_average > 0 && <span className="whitespace-nowrap"> · ★ {ep.vote_average.toFixed(1)}</span>}
                     </p>
                     {ep.overview && (
-                      <p className={`text-sm text-gray-300 mt-2 leading-relaxed ${expanded ? "" : "line-clamp-2"}`}>{ep.overview}</p>
+                      <p className={`text-xs sm:text-sm text-gray-300 mt-1 sm:mt-2 leading-relaxed ${open === ep.id ? "" : "line-clamp-1 sm:line-clamp-2"}`}>{ep.overview}</p>
                     )}
                   </div>
                 </button>
@@ -140,6 +161,25 @@ const SeasonsEpisodes = ({ seriesId, seasons = [], fallbackTrailer = null }) => 
             );
           })}
         </ol>
+          </div>
+          {scrollable && !expanded && !atEnd && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 rounded-b-2xl bg-gradient-to-t from-[#0b0d0f] to-transparent" />
+          )}
+        </div>
+      )}
+      {!loading && !error && scrollable && (
+        <div className="mt-3 flex items-center justify-between gap-3 text-sm text-gray-400">
+          <span>{expanded ? `All ${episodes.length} episodes` : `Scroll to see all ${episodes.length} episodes`}</span>
+          <button
+            className="text-[#e3ad69] hover:underline"
+            onClick={() => {
+              setExpanded((v) => !v);
+              setAtEnd(false);
+            }}
+          >
+            {expanded ? "Collapse list" : "Show all"}
+          </button>
+        </div>
       )}
     </section>
   );

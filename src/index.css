@@ -283,3 +283,10 @@ html, body {
   animation: nf-shimmer 1.4s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) { .nf-shimmer { animation: none; } }
+
+/* Episode list: slim scrollbar that matches the dark theme */
+.eps-scroll { scrollbar-width: thin; scrollbar-color: #4b5563 transparent; scroll-behavior: smooth; }
+.eps-scroll::-webkit-scrollbar { width: 8px; }
+.eps-scroll::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 9999px; }
+.eps-scroll::-webkit-scrollbar-track { background: transparent; }
+.eps-scroll:focus-visible { outline: 2px solid #e3ad69; outline-offset: 2px; }
